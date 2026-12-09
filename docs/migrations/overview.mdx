@@ -398,7 +398,7 @@ See [`addDeferrableUniqueConstraint`](/docs/migrations/helpers#adddeferrableuniq
 
 ### Raw Kysely data queries in migrations
 
-A migration's `db` handle is the same Kysely instance Dream builds everywhere else, with `CamelCasePlugin` applied: query-builder identifiers are snake-cased on the way out, and every result key is camelCased on the way back, unconditionally. The rest of a migration file — DDL, `DreamMigrationHelpers` calls — is written in snake_case, but rows are not: select `host_id` and the value is at `row.hostId`, while `row.host_id` is `undefined`, and `Kysely<any>` won't flag it. Write query-builder identifiers in camelCase so they match the keys you read back:
+A migration's `db` handle is the same Kysely instance Dream builds everywhere else, with `CamelCasePlugin` applied: query-builder identifiers are snake-cased on the way out, and result column names are camelCased on the way back. Keys inside a json or jsonb value come back as stored. The rest of a migration file — DDL, `DreamMigrationHelpers` calls — is written in snake_case, but rows are not: select `host_id` and the value is at `row.hostId`, while `row.host_id` is `undefined`, and `Kysely<any>` won't flag it. Write query-builder identifiers in camelCase so they match the keys you read back:
 
 ```ts
 export async function up(db: Kysely<any>): Promise<void> {
@@ -417,7 +417,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 }
 ```
 
-A `sql` tagged template is the one exception: its text reaches Postgres verbatim, so it names the real snake_case columns. Its rows still come back camelCased, though, and `sql<T>` checks nothing, so write `T` in camelCase — a snake_case `T` compiles, and every underscored key reads `undefined`:
+A `sql` tagged template is the one exception: its text reaches Postgres verbatim, so it names the real snake_case columns. Its column names still come back camelCased, though, and `sql<T>` checks nothing, so write `T`'s column names in camelCase — a snake_case `T` compiles, and every underscored column reads `undefined`:
 
 ```ts
 const { rows } = await sql<{ id: string; hostId: string }>`

@@ -163,7 +163,7 @@ schema: {
 
 Prefer declaring a `json`/`jsonb` column's shape once on the model with `@deco.JSON`: the serializer then renders it with a plain `.attribute('description')`, and request bodies, `extractParams` and saves all check the same shape.
 
-Any other column takes its shape from the column, so on one of those `openapi` adds only a description: `.attribute('style', { openapi: { description: "The place's architectural style" } })`. A `@deco.JSON` column and a `@deco.Virtual()` property take their shape from the type declared on the decorator, so each is a plain `.attribute('name')` with no `openapi` type.
+Any other column takes its shape from the column, so on one of those `openapi` adds only a description: `.attribute('style', { openapi: { description: "The place's architectural style" } })`. A `@deco.JSON` column and a `@deco.Virtual(...)` property take their shape from the type declared on the decorator, so each is a plain `.attribute('name')` with no `openapi` type.
 
 Every attribute-defining method — `attribute`, `customAttribute`, `delegatedAttribute` — accepts `openapi` as an option alongside its other options (`as`, `precision`, `default`, `flatten`, and so on), rather than taking the OpenAPI shape as a bare second argument.
 

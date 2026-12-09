@@ -6,7 +6,7 @@ ai_summary: "The @deco.Virtual decorator enables setting fields as if they corre
 
 The `@deco.Virtual` decorator enables setting of fields as if they corresponded to columns in the model's table so they can be passed to [`new`](../creating#new-and-save), [`create`](../creating#create), and [`update`](../updating). It requires an OpenAPI type argument that defines both the serializer OpenAPI shape and the request body OpenAPI shape (in Psychic).
 
-Run `pnpm psy sync` after adding a `@deco.Virtual()` decorator (or changing its type argument) — that sync is separate from the one a migration triggers, and without it `create()`/`update()` reject the virtual attribute at build time while every runtime spec passes.
+Run `pnpm psy sync` after adding a `@deco.Virtual(...)` decorator (or changing its type argument) — that sync is separate from the one a migration triggers, and without it `create()`/`update()` reject the virtual attribute at build time while every runtime spec passes.
 
 ## Rules
 

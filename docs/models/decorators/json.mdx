@@ -14,8 +14,10 @@ A `json` or `jsonb` column has no shape Dream can read from the database. The `@
 // app/models/Booking.ts
 export default class Booking extends ApplicationModel {
   // Stores the payment provider's webhook payload verbatim. The shape names
-  // only the keys the app reads and pins nothing else.
-  @deco.JSON({ type: 'object', properties: { chargeId: 'string', status: 'string' } })
+  // only the keys the app reads and pins nothing else. Keys inside the value
+  // read back as stored (only the column name camelizes), so spell them as
+  // the provider sends them.
+  @deco.JSON({ type: 'object', properties: { charge_id: 'string', status: 'string' } })
   public paymentWebhookPayload: DreamColumn<Booking, 'paymentWebhookPayload'>
 }
 ```
