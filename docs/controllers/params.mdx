@@ -154,7 +154,7 @@ The allowlist may name real columns, [encrypted](/docs/models/decorators/encrypt
 
 - An object, an array of objects, a nested shape or a composition (`anyOf`, say) is checked as submitted, without type coercion.
 - A primitive is cast as `castParam` casts it (so `'true'` and `'5'` from a query string still pass), then checked against the declaration's `enum`, `format` and other constraints such as `maxLength`, `pattern` or `minimum`. A `date`, `date-time`, `time` or `timetz` comes back as a `CalendarDate`, `DateTime`, `ClockTime` or `ClockTimeTz`.
-- An array column, or an array-typed virtual or encrypted property, takes an array: a bare value is a `400`, not a one-element array. A `null` element is a `400` unless the declared items admit null.
+- An array column, or an array-typed virtual or encrypted property, takes an array: a bare value is a `400`, not a one-element array. A `null` element of a virtual or encrypted array is a `400` unless the declared items admit null, and one in an enum array column is always a `400`. A plain array column (`text[]`, `integer[]`, and so on) drops `null` elements.
 
 The model's declaration governs whether or not request validation is on, and whatever the endpoint's `@OpenAPI` request body says.
 
