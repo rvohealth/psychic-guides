@@ -579,7 +579,7 @@ export async function session(user: Dream) {
 - path params (keys matching the `{id}` placeholders), the request body (`RequestBody<'post', '/v1/host/places'>`), and query params (`RequestQuery<...>`) are typed to what the endpoint accepts;
 - the response `body` is typed to what the endpoint returns for the status you assert.
 
-`data` is optional in the request type, but an endpoint whose OpenAPI `requestBody` is `required` (Psychic marks a body required when its schema rejects `{}`) needs it. Leaving it out sends no body, which request-body validation answers with a 400.
+`data` is optional in the request type, but an endpoint whose OpenAPI `requestBody` is `required` (Psychic marks a body required when its schema rejects `{}`) needs it. Leaving it out sends no body: with request-body validation on for the endpoint, the app answers 400; with it off (the default), the action receives no body. The helpers don't enforce it.
 
 `RequestBody` / `RequestQuery` are exposed from the generated `spec/unit/helpers/authentication.ts`. Pass the URI as a literal with `{placeholder}` params, not an interpolated string, so it can index the spec.
 
