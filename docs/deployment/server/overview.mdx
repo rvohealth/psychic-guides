@@ -4,6 +4,8 @@ title: overview
 pagination_prev: null
 ai_summary: >-
   Deployment overview: runtime roles (web, websocket, worker, console/migrator),
+  infrastructure requirements (a jobs Redis that persists each write before
+  acknowledging it, such as Amazon MemoryDB),
   environment variables via AppEnv (MissingRequiredEnvironmentVariable at boot,
   registering new vars in AppEnv's typed union), the generated conf/app.ts
   production TLS block and what to do behind a plain-HTTP proxy (koaApp.proxy
@@ -46,6 +48,7 @@ If using websockets or background workers:
 
 If using background workers:
 
+- a jobs Redis that persists each write before acknowledging it, such as Amazon MemoryDB (see [Choosing a Redis for jobs](/docs/plugins/workers/config#choosing-a-redis-for-jobs))
 - worker instances running Node.js
 
 ## Environment variables
