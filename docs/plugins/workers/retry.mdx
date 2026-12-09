@@ -48,7 +48,8 @@ If your reason for adding a catch is "I want to be resilient to one bad input ou
 There is no per-service retry budget — `backgroundJobConfig` carries `priority` and a routing key, nothing more. When one job's expected failure is worth retrying, but not twenty attempts over six days (an external service billed per attempt, say), have the service own the budget itself: the `_` implementation method takes a required `attempt` argument — the public entry method seeds it with `1` — catches its one expected error, and re-enqueues itself with the count incremented while it's under the threshold:
 
 ```ts
-export class PlaceGeocodingService extends ApplicationBackgroundedService {
+// app/services/PlaceGeocodingService.ts
+export default class PlaceGeocodingService extends ApplicationBackgroundedService {
   public static async geocodePlace(place: Place) {
     await this.background('_geocodePlace', place.id, 1)
   }

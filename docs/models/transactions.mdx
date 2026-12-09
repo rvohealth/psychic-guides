@@ -72,6 +72,34 @@ await doWork(user)
 
 Both `Model.txn(null)` (class-level) and `instance.txn(null)` (instance-level) work the same way.
 
+## Telling a failed commit from a failed commit hook
+
+Commit hooks run after `COMMIT`, so when one throws, `ApplicationModel.transaction` rejects with the hook's error even though the transaction's writes are already in the database. To tell the two apart, keep the transaction in an outer variable and read `isCommitted` after the rejection:
+
+```ts
+let bookingTxn = null as DreamTransaction<ApplicationModel> | null
+
+try {
+  await ApplicationModel.transaction(async txn => {
+    bookingTxn = txn
+    await booking.txn(txn).update({ status: 'confirmed' })
+  })
+} catch (err) {
+  if (bookingTxn?.isCommitted) {
+    // the booking is confirmed; a commit hook threw afterward
+  }
+  throw err
+}
+```
+
+`true` means `COMMIT` succeeded and a commit hook threw afterward. `false` means `COMMIT` didn't succeed as far as Dream knows: the callback threw, or the database refused the commit. A connection lost during `COMMIT` can leave the outcome unknown. A plain `save()`, `update()` or `destroy()` outside a transaction gets no such signal.
+
+`transaction` resolves to the value the callback resolves to.
+
+## A caught statement error still aborts the transaction
+
+On Postgres, a statement that fails inside a transaction aborts the whole transaction, even when the callback catches the error. Dream checks before committing, so the transaction rolls back and rejects with Postgres's `current transaction is aborted` error, and no commit hook runs. Don't catch a failed statement inside a transaction expecting the rest of it to commit.
+
 ## Restrictions inside transactions
 
 Once in a transaction builder (done by calling the `txn` method), you will be prohibited from using methods that rely on unique-constraint violations to function, like `createOrFindBy` and `createOrUpdateBy`, since they will not function properly in a transaction. Use their transaction-safe counterparts — `findOrCreateBy` and `updateOrCreateBy` — instead.

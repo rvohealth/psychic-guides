@@ -37,7 +37,7 @@ export default class ReprocessAllPhotosService extends ApplicationBackgroundedSe
 
   public static async _reprocessAll() {
     let batch: string[] = []
-    await Photo.pluckEach('id', async (id: string) => {
+    await Photo.pluckEach('id', async id => {
       batch.push(id)
       if (batch.length >= 1000) {
         await this.background('_expandBatch', batch)

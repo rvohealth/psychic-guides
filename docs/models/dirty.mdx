@@ -109,7 +109,7 @@ After a create, the last save covers every column the insert returned — the pr
 
 ## Dirty tracking is against the last load or save, not the current DB row
 
-The comparison these methods report is against the instance's own snapshot from its last load or save — not against whatever the row currently holds in the database. A persisted instance with nothing dirty issues no `UPDATE` on `save()` or `update()`, and leaves `updatedAt` unstamped: `update({})`, or an `update()` assigning values equal to the current ones, is a no-op rather than a touch. Before-save hooks and validations still run first, so a hook that dirties the record turns it back into a real write.
+The comparison these methods report is against the instance's own snapshot from its last load or save — not against whatever the row currently holds in the database. A persisted instance with nothing dirty issues no `UPDATE` on `save()` or `update()`, and leaves `updatedAt` unstamped: `update({})`, or an `update()` assigning values equal to the current ones, is a no-op rather than a touch. A `DateTime` for the instant a column already holds is equal even as a new object in another zone, so assigning one dirties nothing, and an `ifChanging` or `ifChanged` hook on that column doesn't run. Ungated before-save hooks and validations still run first, so a hook that dirties the record turns it back into a real write.
 
 ## Encrypted properties
 

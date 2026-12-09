@@ -2,7 +2,7 @@
 sidebar_position: 2
 title: feature
 pagination_next: null
-ai_summary: "Feature specs (end-to-end/e2e) test interactions outside backend using headless browser (Puppeteer). Written from backend context but drive frontend client. Uses Vitest. Configuration in spec/features/vite.config.ts. Launches Vite dev server for client. Programmatically starts the Psychic server in-process, so vi.spyOn stubs the backend boundary directly (vi.mock is unreliable due to boot-time controller loading). Lists the matchers (including toHaveSelected/toHaveUnselected for select menus) and global helpers, which act on the shared page global; text matchers skip CSS-hidden content. Covers organizing specs by actor/scenario, visual debugging, native date inputs, and waiting on network idle / DB polling instead of relying on toHavePath alone."
+ai_summary: "Feature specs (end-to-end/e2e) test interactions outside backend using headless browser (Puppeteer). Written from backend context but drive frontend client. Uses Vitest. Configuration in spec/features/vite.config.ts. Launches Vite dev server for client. Starts the app and Psychic server in-process once per process and opens each spec file's page in a fresh context of a shared browser (newPageInSharedBrowser), so vi.spyOn stubs the backend boundary directly (vi.mock is inert on modules the setup already loaded). resetBrowserState waits up to 2s on Firefox for in-flight requests. Lists the matchers (including toHaveSelected/toHaveUnselected for select menus, toHaveValue/toNotHaveValue for visible field values, toNotHaveUrl/toNotHavePath, and checked matchers that work on native and ARIA/Radix controls) and global helpers, which act on the shared page global; text and value matchers skip CSS-hidden content; action matchers cannot be negated. Covers organizing specs by actor/scenario, visual debugging, native date inputs, and waiting on network idle / DB polling instead of relying on toHavePath alone."
 ---
 
 import PackageManagerTabs from '@site/src/components/ui/package-manager-tabs'
@@ -55,30 +55,29 @@ export function teardown() {
   language='ts'
 />
 
-The second point of departure from unit specs can be found at `spec/features/setup/hooks.ts`. Here you will see that we additionally start a Psychic server programmatically and launch the browser, whose page every spec reaches through the `page` global. Doing so enables us to spy on backend modules, which is extremely important for end-to-end tests.
+The second point of departure from unit specs can be found at `spec/features/setup/hooks.ts`. Here you will see that we additionally start a Psychic server programmatically and open a browser page, which every spec reaches through the `page` global. Doing so enables us to spy on backend modules, which is extremely important for end-to-end tests.
+
+Feature spec files share one process, so the app and its server start once per process: the first spec file starts them, and every later file awaits the same promise. Each spec file then opens its page in a fresh browser context of a browser the whole process shares, so cookies, storage and listeners an earlier file left behind can't reach it.
 
 ```ts
-// spec/features/setup/hooks.ts
+// spec/features/setup/hooks.ts (abridged)
 
-import { DreamApp } from '@rvoh/dream'
-import { cleanTestDb } from '@rvoh/dream-spec-helpers'
-import { PsychicServer } from '@rvoh/psychic'
-import { resetBrowserState } from '@rvoh/psychic-spec-helpers'
-import AppEnv from '#conf/AppEnv.js'
-import initializePsychicApp from '#conf/system/initializePsychicApp.js'
-import getPage from '#spec/features/setup/getPage.js'
+const APP_AND_SERVERS = Symbol.for('spec:featureAppAndServers')
+const processState = globalThis as typeof globalThis & { [APP_AND_SERVERS]?: Promise<void> }
 
-let server: PsychicServer
+async function startAppAndServers() {
+  await initializePsychicApp()
+  await new PsychicServer().start(AppEnv.integer('DEV_SERVER_PORT', { optional: true }) || 7778)
+}
+
+let filePage: Page | undefined
 
 beforeAll(async () => {
-  await initializePsychicApp()
+  await (processState[APP_AND_SERVERS] ??= startAppAndServers())
 
-  server = new PsychicServer()
-  await server.start(AppEnv.integer('DEV_SERVER_PORT', { optional: true }) || 7778)
-
-  if (!(global as any).page) {
-    ;(global as any).page = await getPage()
-  }
+  // a page in a fresh browser context of the browser this process shares
+  filePage = await getPage()
+  ;(globalThis as { page?: Page }).page = filePage
 })
 
 beforeEach(async () => {
@@ -86,10 +85,25 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  // clears localStorage and cookies between specs
+  // clears localStorage, sessionStorage and cookies between specs
   await resetBrowserState()
 })
+
+afterAll(async () => {
+  // close this file's browser context; the browser stays open for the next spec file
+  await filePage?.browserContext().close()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
+})
 ```
+
+On Firefox, the default browser, `resetBrowserState` first waits up to 2 seconds for the page's in-flight requests to get their responses, so a database write a handler makes before responding can't land after the next spec's cleanup. Work a handler does after responding is not waited for, so end each spec by asserting the visible outcome of its last action. A page that holds a request open, such as a socket.io client still long-polling before its websocket upgrade, costs the full 2 seconds on every reset; set `transports: ['websocket']` on the client to avoid it, and keep vitest's `hookTimeout` above 2 seconds.
+
+The last `afterEach` undoes `vi.stubEnv`, `vi.stubGlobal` and fake timers after every example; see [stubbing environment values in specs](/docs/specs/unit#stubbing-environment-values-in-specs).
 
 ## Running specs
 
@@ -102,9 +116,9 @@ To run feature specs, Psychic automatically provides a script in your package.js
 
 ## The API server runs in-process
 
-Feature specs start the `PsychicServer` inside the same Vitest worker as the test (the generated `spec/features/setup/hooks.ts` calls `server.start(...)` in `beforeAll`, then the browser is launched). The browser talks to that server over `localhost:<port>`, but the server runs the *same module instances* the spec can see. So `vi.spyOn(SomeService, 'method')` on backend modules intercepts server-side code that runs while the browser drives the front end — exactly as in a unit or controller spec. There's no separate process and no IPC barrier.
+Feature specs start the `PsychicServer` inside the same Vitest worker as the test (the generated `spec/features/setup/hooks.ts` starts the app and server once per process in `beforeAll`, then opens each spec file's page in a fresh context of a shared browser). The browser talks to that server over `localhost:<port>`, but the server runs the *same module instances* the spec can see. So `vi.spyOn(SomeService, 'method')` on backend modules intercepts server-side code that runs while the browser drives the front end — exactly as in a unit or controller spec. There's no separate process and no IPC barrier.
 
-`vi.mock` is the exception. The setup file's static import of the app config pulls in `conf/routes.ts` and every controller a route file names as an argument (`r.get('/places', PlacesController, 'show')`), loading them before a spec's mock registry exists — so the mock is silently ignored and you end up spying on the runtime object instead. A controller only the boot-time loader reaches later does get mocked, which is why the same `vi.mock` can be live on one route namespace and inert on another.
+`vi.mock` is the exception: it is silently inert on everything the setup file's static imports already loaded, which includes your routes and every controller they name ([why](/docs/specs/unit#replacing-a-function-a-module-exports)). Spy on the runtime object instead.
 
 A common (wrong) assumption is "a feature spec runs a real server I can't reach into, so I must use a live API key or record HTTP." Not so — to make a feature spec deterministic and offline, stub the backend boundary (an external API gateway, the clock, a third-party client) with `vi.spyOn` in the feature spec, the same way you would anywhere else. Reserve HTTP recording (Polly) for cases where you genuinely want to exercise the real client code path.
 
@@ -114,7 +128,7 @@ For a spy shared across specs (a `let` assigned in `beforeEach`, restored in `af
 
 ### Running a real external service
 
-Occasionally a feature spec needs a real external dependency running rather than a stub — most often an emulator the front end and API both talk to (for example, a Firebase Auth emulator). The harness assumes any such dependency is already listening: `globalSetup` launches the front-end dev servers, then `hooks.ts`'s `beforeAll` starts the in-process `PsychicServer` and the browser. None of that starts external services, and all of it may depend on them being up.
+Occasionally a feature spec needs a real external dependency running rather than a stub — most often an emulator the front end and API both talk to (for example, a Firebase Auth emulator). The harness assumes any such dependency is already listening: `globalSetup` launches the front-end dev servers, then the first spec file's `hooks.ts` `beforeAll` starts the in-process `PsychicServer` and the shared browser. None of that starts external services, and all of it may depend on them being up.
 
 Supply the service from outside the harness by wrapping the existing spec command with the service's own runner, rather than editing `globalSetup` / `hooks.ts`. Prefer an `exec`-style launcher — one that starts the service, runs the wrapped command to completion, then tears it down — over a long-running "start" command, so each run owns a fresh instance and nothing leaks between runs:
 
@@ -152,29 +166,35 @@ Psychic provides the following helpers:
 
 - `launchBrowser` - launches a new puppeteer browser with your provided configuration.
 - `launchPage` - launches a new browser and creates a new page from it.
+- `newPageInSharedBrowser` - opens a page in a fresh browser context of a browser the whole process shares, launching that browser on first use. The generated `getPage` calls it.
 - `providePuppeteerViteMatchers` - a helper function that provides the assertion helpers for vite and puppeteer
 
 Additionally, Psychic provides the following assertion helpers:
 
-- `toCheck` - attempts to check a checkbox
+- `toCheck` - attempts to check a checkbox, radio or switch with the provided text value (native or ARIA/Radix)
 - `toClick` - attempts to click an element on the page with the specified text
 - `toClickButton` - attempts to click a button on the page with the specified text
 - `toClickLink` - attempts to click an anchor tag on the page with the specified text
 - `toClickSelector` - attempts to click an element on the page with the specified css selector
 - `toFill` - attempts to fill in the value for a text field
-- `toHaveChecked` - expects the page to have a checked element with the specified text value
+- `toHaveChecked` - expects the page to have a checked checkbox, radio or switch (native or ARIA/Radix) with the specified text value
 - `toHaveLink` - expects the page to have a link with the specified text value
 - `toHavePath` - expects the page to have the specified path
 - `toHaveSelected` - expects the `<select>` matching a css selector to have the option with the given value selected (`toHaveSelected('#style', 'cabin')`)
 - `toHaveSelector` - expects the page to have the specified css selector
-- `toHaveUnchecked` - expects the page to have an unchecked checkbox with the provided text value
+- `toHaveUnchecked` - expects the page to have an unchecked checkbox, radio or switch (native or ARIA/Radix) with the provided text value
 - `toHaveUnselected` - expects the `<select>` matching a css selector to have an option with the given value that is not selected
 - `toHaveUrl` - expects the page to have the provided url
+- `toNotHavePath` / `toNotHaveUrl` - expect the page's path (without query or hash) or url not to be the provided one, waiting for a navigation away
+- `toHaveValue` - expects the visible field (input, textarea or select) matching a css selector to hold a value equal to the provided string or matching the provided `RegExp` (`toHaveValue('#name', 'Cozy Cabin')`)
 - `toMatchTextContent` - expects the page to have the provided text or match the provided `RegExp`
 - `toNotHaveSelector` - expects the page to not have the provided css selector
+- `toNotHaveValue` - expects the visible field matching a css selector to hold a value that neither equals the provided string nor matches the provided `RegExp`
 - `toNotMatchTextContent` - expects the page to not match the provided text content or `RegExp`
-- `toUncheck` - attempts to uncheck a checkbox with the provided text value
+- `toUncheck` - attempts to uncheck a checkbox or switch (native or ARIA/Radix) with the provided text value
 - `toSelect` - attempts to select the option with the given value from the `<select>` matching the provided css selector
+
+The checked matchers read a native control's `checked` property, or `aria-checked` for an ARIA control such as a Radix `button[role="checkbox"]`, and wait for the state until their timeout. `toCheck` on a control that's already checked, and `toUncheck` on one that's already unchecked, pass without clicking. The click matchers (`toClick*`, and the clicks `toCheck` and `toUncheck` make) retry a click that can't reach its target yet, such as a button in a dialog still sliding in. The action matchers (`toClick*`, `toCheck`, `toUncheck`, `toFill`, `toSelect`) can't be negated: called with `.not`, they throw at once. Use the `toNot…` forms to assert absence.
 
 To utilize these assertion matchers, you can tap into them via expect chaining, like so:
 
@@ -237,7 +257,7 @@ Keep this separate from **specificity**. Case-insensitivity does not make a matc
 
 `toNotHaveSelector` requires true DOM absence. A present-but-hidden element — still in the DOM but invisible via CSS — **fails** `toNotHaveSelector`; only an element that's actually unmounted or never rendered passes it.
 
-The rest of the matcher set is presence/interaction-only — `toCheck`, `toClick`/`toClickButton`/`toClickLink`/`toClickSelector`, `toFill`, `toHaveChecked`, `toHaveLink`, `toHavePath`, `toHaveSelected`, `toHaveSelector`, `toHaveUnchecked`, `toHaveUnselected`, `toHaveUrl`, `toNotHaveSelector`, `toSelect`, `toUncheck` — none of these assert visibility directly. `toMatchTextContent`/`toNotMatchTextContent` are the exception: as covered above, they skip CSS-hidden text.
+The rest of the matcher set is presence/interaction-only — `toCheck`, `toClick`/`toClickButton`/`toClickLink`/`toClickSelector`, `toFill`, `toHaveChecked`, `toHaveLink`, `toHavePath`, `toHaveSelected`, `toHaveSelector`, `toHaveUnchecked`, `toHaveUnselected`, `toHaveUrl`, `toNotHaveSelector`, `toSelect`, `toUncheck` — none of these assert visibility directly. Two pairs are the exception: `toMatchTextContent`/`toNotMatchTextContent` skip CSS-hidden text, as covered above, and `toHaveValue`/`toNotHaveValue` read only a field a user can see, so a hidden or missing field fails both.
 
 To tell hidden-but-mounted from absent, pair the presence check with a text check scoped to the element. A booking confirmation banner toggled with an `invisible` class (`visibility: hidden`) instead of being unmounted stays in the DOM but shows no text:
 

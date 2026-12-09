@@ -6,10 +6,10 @@ ai_summary: >-
   default, as, precision), delegatedAttribute (renders from nested
   objects/associations), and customAttribute (arbitrary transformation with
   flatten option, or returning an ObjectSerializer builder described by
-  $serializer). Column and virtual-column shapes are inferred, so openapi
-  there adds only a description; json/jsonb columns, plain getters,
-  ObjectSerializer attributes, and customAttribute need an explicit openapi
-  shape.
+  $serializer). Column, @deco.JSON column and virtual-column shapes are
+  inferred, so openapi there adds only a description; json/jsonb columns
+  without @deco.JSON, plain getters, ObjectSerializer attributes, and
+  customAttribute need an explicit openapi shape.
 ---
 
 # attributes
@@ -33,7 +33,7 @@ CalendarDate and DateTime attributes (even arrays of them) are automatically con
 
 ### openapi
 
-When serializing a Dream model with `DreamSerializer`, the OpenAPI shape of database column attributes is determined automatically (except for json and jsonb columns). On such a column, `openapi` adds only a description:
+When serializing a Dream model with `DreamSerializer`, the OpenAPI shape of database column attributes is determined automatically: from the column type, or, for a `json`/`jsonb` column, from the shape its model declares with [`@deco.JSON`](/docs/models/decorators/json). On such a column, `openapi` adds only a description:
 
 ```ts
 .attribute('name', { openapi: { description: 'The name of the Place' } })
@@ -50,7 +50,7 @@ export const PlaceSerializer = (place: Place) =>
     .attribute('displayName', { openapi: 'string' }) // a getter on Place
 ```
 
-For `json`/`jsonb` columns, you'll need to spell out the full OpenAPI shape:
+A `json`/`jsonb` column whose model declares no `@deco.JSON` shape has nothing to infer from, so the serializer must spell out the full OpenAPI shape. Prefer declaring it with `@deco.JSON` on the model instead, which lets every serializer, request body and save share one shape:
 
 ```ts
 export const PlaceSerializer = (place: Place) =>
@@ -117,7 +117,7 @@ export const PlaceSummaryForGuestsSerializer = (place: Place) =>
 
 ### delegatedAttribute.default
 
-When the delegated-to property is a column, its OpenAPI shape is inferred, as with `attribute`; `openapi` is required only for a json/jsonb column or a non-Dream target. All options from `attribute` are supported on `delegatedAttribute`. The `default` kicks in whether the association itself is null or the attribute on the association is null:
+When the delegated-to property is a column, its OpenAPI shape is inferred, as with `attribute`; `openapi` is required only for a json/jsonb column whose model declares no [`@deco.JSON`](/docs/models/decorators/json) shape, or a non-Dream target. All options from `attribute` are supported on `delegatedAttribute`. The `default` kicks in whether the association itself is null or the attribute on the association is null:
 
 ```ts
 .delegatedAttribute('currentLocalizedText', 'title', { default: 'Untitled' })
@@ -207,4 +207,4 @@ Return the builder, not its `.render()` output or a raw object. Dream renders a 
 
 ### customAttribute and preloadFor
 
-`customAttribute` is for values computed from the model's own columns and passthrough data — a localized label, a formatted string, and so on. It is not discovered by [`preloadFor`](/docs/models/querying/preloadFor): `preloadFor` doesn't inspect the callback body, so if a `customAttribute` function reads an association (including a fallback like `() => current?.title ?? fallback.title`), that association won't be preloaded automatically, and rendering throws `NonLoadedAssociation`. Treat that error as the signal to reach for [`delegatedAttribute`](#delegatedattribute) or a flattened `rendersOne` instead — both are discovered by `preloadFor`, so the association is loaded without any extra controller wiring. See [layering two delegatedAttributes](#layering-two-delegatedattributes-onto-the-same-key) for the fallback-value case specifically.
+`customAttribute` is for values computed from the model's own columns and passthrough data — a localized label, a formatted string, and so on. It is not discovered by [`preloadFor`](/docs/models/querying/preloadFor): `preloadFor` doesn't inspect the callback body, so if a `customAttribute` function reads an association (including a fallback like `() => current?.title ?? fallback.title`), that association won't be preloaded automatically, and rendering throws `NonLoadedAssociation`. Treat that error as the signal to reach for [`delegatedAttribute`](#delegatedattribute) or a flattened `rendersOne` instead — both are discovered by `preloadFor`, so the association is loaded without any extra controller wiring; a value computed from that one associated record goes in a `customAttribute` on the serializer the flattened `rendersOne` renders. See [layering two delegatedAttributes](#layering-two-delegatedattributes-onto-the-same-key) for the fallback-value case specifically. For a value computed across a `HasMany`, which neither can carry, see [loading associations](./associations#loading-associations).

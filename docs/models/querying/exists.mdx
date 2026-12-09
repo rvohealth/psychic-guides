@@ -1,11 +1,11 @@
 ---
-ai_summary: "The exists method returns true if at least one record matches the query, false otherwise. More efficient than count for checking existence. Can be chained with query building methods."
+ai_summary: "The exists method returns true if at least one record matches the query, false otherwise. It selects a constant from at most one matching row, with no ORDER BY and no preloads, so it is cheaper than count or loading a record. Can be chained with query building methods."
 ---
 import RoutesOutput from '@site/src/components/ui/routes-output'
 
 # exists
 
-The `exists` method will return `true` if at least one record is found matching the query. Otherwise, it will return `false`:
+The `exists` method will return `true` if at least one record is found matching the query. Otherwise, it will return `false`. It selects a constant from at most one matching row rather than loading a record, so it skips any ordering (the query's own, an association's declared `order`, or a similarity ranking) and runs none of the query's preloads:
 
 ```ts
 const exists = await User.exists()
@@ -14,8 +14,7 @@ const exists = await User.exists()
 <RoutesOutput>
   <pre style={{ backgroundColor: 'transparent' }}>
     {`
-select "users".* from "users"
-inner join "pets" on "users"."id" = "pets"."user_id"
+select 1 as "present" from "users"
 limit $1
 `}
   </pre>
@@ -26,15 +25,15 @@ limit $1
 Similar to other execution methods, `exists` can be chained together with other query building methods prior to execution.
 
 ```ts
-const exists = await User.innerJoin('pets', { name: 'I liked it' }).exists()
+const exists = await User.innerJoin('pets', { and: { name: 'I liked it' } }).exists()
 ```
 
 <RoutesOutput>
   <pre style={{ backgroundColor: 'transparent' }}>
     {`
-select "users".* from "users"
-inner join "pets" on "users"."id" = "pets"."user_id"
-limit $1
+select 1 as "present" from "users"
+inner join "pets" on "users"."id" = "pets"."user_id" and "pets"."name" = $1
+limit $2
 `}
   </pre>
 </RoutesOutput>

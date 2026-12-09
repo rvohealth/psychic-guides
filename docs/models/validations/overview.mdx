@@ -34,9 +34,17 @@ user.isInvalid // true
 user.errors.email // ['contains']
 ```
 
+`isValid` and `isInvalid` run no hooks. A save runs its `BeforeCreate` or `BeforeUpdate` hooks, then its `BeforeSave` hooks, and only then validates, so a before hook can set a value a validation requires, such as a required `BelongsTo` foreign key. `isInvalid` can therefore report a record invalid that `save` would accept.
+
 Several `@deco.Validates` decorators can be stacked on one property, and each one that fails adds its name. A [custom validator](/docs/models/validations/custom) adds the message it passes to `addError`.
 
 If a `save` is attempted against a record, each of its validations will be called. If any of the validations fail, an exception will raise which prevents the record from being saved. When Psychic intercepts this error, it responds with a bare `400` and no body. To show the field-level errors to the client, check `isInvalid` before saving and return them yourself with `this.badRequest({ errors: record.errors })` — see [Surfacing field-level validation errors](/docs/controllers/exception-handling#surfacing-field-level-validation-errors).
+
+## Constraints and validations
+
+A database constraint and a model validation for the same rule do different jobs. The constraint is the guarantee: it holds against every writer, including ones that never load the model (a `skipHooks` update, raw Kysely, `psql`), and against two requests that both pass a check before either writes. The validation is the feedback: it runs before the row is written and lists every failing field in `errors`, which a controller can return to the client. The database stops at the first violation and names no field; Psychic answers that with a bare `400`, or a `500` for a unique violation unless the action [catches it](/docs/controllers/exception-handling#409-from-a-database-constraint).
+
+So a rule that must always hold gets a constraint in the migration: `notNull()`, a foreign key, a Postgres enum, a check constraint, a unique index. Add the validation as well when user input can break the rule. Dream has no uniqueness validation: uniqueness is a unique index, or, when it holds only for some rows, a [partial unique index](/docs/models/destroying#natural-key-unique-indexes) with a `WHERE` predicate.
 
 ## Built-in validators
 
@@ -48,5 +56,5 @@ If a `save` is attempted against a record, each of its validations will be calle
 For anything these don't cover, write a [custom validator](/docs/models/validations/custom).
 
 :::note
-A non-optional `BelongsTo` association is validated for its presence automatically — Dream registers a `requiredBelongsTo` validation for you. Never declare `@deco.Validates('requiredBelongsTo')` yourself. See [BelongsTo — a required association is a two-way non-nullable contract](/docs/models/associations/belongs-to#a-required-belongsto-is-a-two-way-non-nullable-contract).
+A non-optional `BelongsTo` association is validated for its presence automatically — Dream registers a `requiredBelongsTo` validation for you. `@deco.Validates('requiredBelongsTo')` is a compile error: whether the association is required comes from the `BelongsTo` alone. See [BelongsTo — a required association is a two-way non-nullable contract](/docs/models/associations/belongs-to#a-required-belongsto-is-a-two-way-non-nullable-contract).
 :::

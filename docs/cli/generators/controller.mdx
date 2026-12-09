@@ -25,4 +25,5 @@ The `generate:controller` command is for generating a simple controller skeleton
 
 ### Options
 
+- `--overwrite`: Replace the controller and controller spec when they already exist with different content. Without it, the generator writes nothing, lists those files, and exits with an error. An identical existing file is not a reason to refuse, and an existing namespace `BaseController` is never replaced.
 - `-h, --help`: Display help for command.

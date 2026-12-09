@@ -65,7 +65,15 @@ Columns shared by **all** children belong on the STI base model instead, declare
 
 ## model constraints
 
-Keep shared associations and shared decorators on the parent model. STI children should not declare their own associations, `@SoftDelete()`, `@Sortable()`, or `@ReplicaSafe()` decorators. `@SoftDelete()` belongs on the parent and applies to every child.
+Keep shared associations and shared decorators on the parent model. STI children should not declare their own associations, `@SoftDelete()`, `@Sortable()`, `@deco.JSON`, or `@ReplicaSafe()` decorators. `@SoftDelete()` belongs on the parent and applies to every child.
+
+Dream enforces three of these when the child class is defined, naming the child and the base:
+
+- **A new association on a child throws.** Declare it on the base.
+- **`@deco.Sortable` on a child throws.** Declare it on the base; for a separate position list per type, include `type` in its scope, as in `@deco.Sortable({ scope: ['place', 'type'] })`.
+- **`@deco.JSON` on a child throws.** A json column lives on the table every child shares, so it has one shape, declared once on the base.
+
+`@deco.Virtual` and `@deco.Encrypted` are different: a child may declare them, and the property belongs to the child alone ([below](#virtual-and-encrypted-attributes-dont-filter-up-to-the-base-class)).
 
 ### STI is exactly one level deep
 
@@ -112,13 +120,13 @@ await Bedroom.all()
 // [Bedroom{}, Bedroom{}, ...]
 ```
 
-### virtual attributes don't filter up to the base class
+### virtual and encrypted attributes don't filter up to the base class {#virtual-and-encrypted-attributes-dont-filter-up-to-the-base-class}
 
-Child-specific physical columns and child-specific virtual attributes behave differently when accessed through the STI base class. Physical columns live on the one shared table, so the base class sees all of them — `Room.columns()` returns them, and a base-class `extractParams(Room, [...])` or `@OpenAPI(Room, { requestBody: { params } })` call can name any child's column.
+Child-specific physical columns and child-specific virtual or encrypted attributes behave differently when accessed through the STI base class. Physical columns live on the one shared table, so the base class sees all of them — `Room.columns()` returns them, and a base-class `extractParams(Room, [...])` or `@OpenAPI(Room, { requestBody: { params } })` call can name any child's column.
 
-A `@deco.Virtual` attribute declared on a child, by contrast, is registered on that child class only, and inherits base → child, never child → base. Naming a child's virtual attribute through the base class type-checks — the generated schema aggregates every child's virtual columns under the shared table, so the type sees it — but is silently dropped at runtime, because the runtime filters the allowlist against the base class's own param-safe set, which excludes child-declared virtuals. The same gap hits `@OpenAPI(Room, { requestBody: { params: ['childVirtual'] } })`: it type-checks but renders nothing into the spec.
+A `@deco.Virtual` attribute declared on a child, by contrast, is registered on that child class only, and inherits base → child, never child → base. A child's `@deco.Encrypted` property registers on the child the same way, so everything below applies to it too. Naming a child's virtual attribute through the base class type-checks — the generated schema aggregates every child's virtual columns under the shared table, so the type sees it — but is silently dropped at runtime, because the runtime filters the allowlist against the base class's own param-safe set, which excludes child-declared virtuals. The same gap hits `@OpenAPI(Room, { requestBody: { params: ['childVirtual'] } })`: it type-checks but renders nothing into the spec.
 
-Handle a child's virtual attribute on the child class, not the base. In the `create` switch, pull it inside that child's `case` — `extractParams(Bedroom, ['childVirtual'])` resolves because `Bedroom` owns the virtual — and document it on a child-specific `@OpenAPI(Bedroom, ...)` if it needs to appear in the spec. Reserve the single base-class `extractParams(Room, [...])` call for physical columns, which it covers completely.
+Handle a child's virtual or encrypted attribute on the child class, not the base. In the `create` switch, pull it inside that child's `case` — `extractParams(Bedroom, ['childVirtual'])` resolves because `Bedroom` owns the virtual — and document it on a child-specific `@OpenAPI(Bedroom, ...)` if it needs to appear in the spec. Reserve the single base-class `extractParams(Room, [...])` call for physical columns, which it covers completely.
 
 ## targeting an STI child
 

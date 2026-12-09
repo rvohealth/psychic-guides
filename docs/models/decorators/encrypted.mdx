@@ -1,5 +1,5 @@
 ---
-ai_summary: "The @deco.Encrypted decorator automatically encrypts/decrypts values on insert and access. Uses a pseudo-column whose value is stored in a separate encrypted<Name> column (or one named with the column option). Configured in conf/dream.ts, where the scaffold sets encryption.columns.current from COLUMN_ENCRYPTION_KEY; a legacy key supports rotation, and Model.reencryptEncryptedColumns() re-encrypts existing rows before legacy is dropped. Params accept string (or string | null) unless the decorator declares an openapi shape, which structured :encrypted content needs. Writing the backing column directly accepts only decryptable ciphertext or null. Not queryable in where."
+ai_summary: "The @deco.Encrypted decorator automatically encrypts/decrypts values on insert and access. Uses a pseudo-column whose value is stored in a separate encrypted<Name> column (or one named with the column option). Configured in conf/dream.ts, where the scaffold sets encryption.columns.current from COLUMN_ENCRYPTION_KEY; a legacy key supports rotation, and Model.reencryptEncryptedColumns() re-encrypts existing rows before legacy is dropped. The property is typed DreamColumn<Model, 'property'>. Its shape is a string unless the decorator declares an openapi shape, which structured :encrypted content needs; null is added when the backing column allows it. Every save checks the value against the shape (declaredShape), and extractParams answers a mismatch with a 400. On STI, a child's encrypted property stays on the child. Writing the backing column directly accepts only decryptable ciphertext or null. Not queryable in where."
 ---
 # @deco.Encrypted
 
@@ -8,7 +8,7 @@ Leverage the `@deco.Encrypted` decorator to automatically encrypt and decrypt va
 ```ts
 export default class User extends ApplicationModel {
   @deco.Encrypted()
-  public secret: DreamColumn<User, 'encryptedSecret'>
+  public secret: DreamColumn<User, 'secret'>
   public encryptedSecret: DreamColumn<User, 'encryptedSecret'>
   ...
 }
@@ -80,11 +80,19 @@ It walks every row of the model's table, including rows hidden by default scopes
 
 ## Sync after adding the decorator
 
-After adding `@deco.Encrypted()` and its migration, run `pnpm psy sync` so the generated types list the plaintext property (e.g. `secret`) under the model's `virtualColumns`. Until then it is not assignable in `.create()`/`UpdateableProperties`, and `tsc` reports `TS2353 ... 'secret' does not exist` even though the model declares the field.
+After adding `@deco.Encrypted()` and its migration, or changing its `openapi` shape, run `pnpm psy sync`. Sync writes the plaintext property (e.g. `secret`) into the generated types, typed from its shape, so `DreamColumn<User, 'secret'>` is the decrypted value's type and `new`, `create`, `update` and `extractParams` take a value of that shape. Until then the property is not assignable in `.create()`/`UpdateableProperties`, and `tsc` reports `TS2353 ... 'secret' does not exist` even though the model declares the field.
+
+Type the property as `DreamColumn<User, 'secret'>`, as the model generator does, not as its backing column (`DreamColumn<User, 'encryptedSecret'>`) or a hand-written type: only `DreamColumn<User, 'secret'>` follows the declared shape.
 
 ## Params and OpenAPI
 
-`extractParams` and model-derived OpenAPI request bodies use the public property name (the plaintext, e.g. `secret`), not the encrypted DB column name. The accepted type is `string` or `string | null`, depending on whether the backing encrypted column is nullable, unless the decorator declares an `openapi` shape (see [structured content](#structured-content) below). `extractParams` enforces that type in TypeScript; at runtime it checks only the top-level type, not the properties of an object shape.
+`extractParams` and model-derived OpenAPI request bodies use the public property name (the plaintext, e.g. `secret`), not the encrypted DB column name. The accepted value is the shape the decorator declares — a `string` without an `openapi` option (see [structured content](#structured-content) below) — plus `null` when the backing encrypted column allows it. `extractParams` enforces that type in TypeScript, and at runtime checks a value against the whole shape, answering a mismatch with a 400.
+
+## Every save checks the shape
+
+`@deco.Encrypted` registers a `declaredShape` validation, which every save (and `isValid`) runs whether or not the property changed. It decrypts the backing column and checks the value against the shape as stored, with no coercion, so a `'5'` assigned to an `'integer'` property fails. A value that doesn't match, or ciphertext that no longer decrypts, fails the save with a `ValidationError` naming the property, as in `{ houseRules: ['declaredShape'] }`. A property left unset isn't checked.
+
+On an STI model, a child's `@deco.Encrypted` property is registered on the child only, so name it through the child class, not the base: see [virtual and encrypted attributes don't filter up to the base class](/docs/models/sti#virtual-and-encrypted-attributes-dont-filter-up-to-the-base-class).
 
 ## Writing the encrypted column directly
 
@@ -102,12 +110,12 @@ For an existence/idempotency check, fetch candidate rows by their queryable colu
 
 A column that needs both encryption and structured content uses the `:encrypted` type (which generates a `text` backing column), not `:jsonb`. JSONB earns its place by being queryable — GIN indexes, path operators, an index on `field->>'key'` — and ciphertext is opaque, so none of that survives; what's left is a value you can only read whole.
 
-The encrypted column carries structured content directly — Dream JSON-serializes the value on write and parses it on read, so the plaintext property round-trips objects and arrays as-is, with no model-layer parse/stringify. The generated declaration types the plaintext property from its `text` backing column (`DreamColumn<Place, 'encryptedHouseRules'>`, i.e. `string | null`), so widen it by hand to the structured type and declare the same shape on the decorator. Without `openapi`, Psychic casts the param and documents the property as a string:
+The encrypted column carries structured content directly — Dream JSON-serializes the value on write and parses it on read, so the plaintext property round-trips objects and arrays as-is, with no model-layer parse/stringify. Declare the value's shape on the decorator. Without `openapi`, the property's shape is a string, so saving an object fails `declaredShape`. The shape describes the non-null value; when the backing column allows null, so does the property:
 
 ```ts
 // app/models/Place.ts
-@deco.Encrypted({ openapi: { type: ['object', 'null'], properties: { petsAllowed: 'boolean' } } })
-public houseRules: HouseRules | null
+@deco.Encrypted({ openapi: { type: 'object', properties: { petsAllowed: 'boolean' } } })
+public houseRules: DreamColumn<Place, 'houseRules'>
 ```
 
 The decision is whether the data warrants encryption at all: if it does, use `:encrypted`; if not, it stays `jsonb` and keeps its query ergonomics.

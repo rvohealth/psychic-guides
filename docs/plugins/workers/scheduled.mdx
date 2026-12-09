@@ -23,6 +23,8 @@ export default class ScheduledJobs extends ApplicationScheduledService {
 }
 ```
 
+Cron patterns are evaluated in UTC, whatever the worker host's time zone: `'0 9 * * *'` runs daily at 09:00 UTC.
+
 ## Call `scheduleAllJobs()` yourself, from `db/seed.ts`
 
 Nothing registers your schedules for you. A service that defines `scheduleAllJobs()` and never has it called registers nothing, and every cron job silently never runs. Call it from `db/seed.ts`:
@@ -53,10 +55,6 @@ export default class ScheduledJobs extends ApplicationScheduledService {
   }
 
   public static async processHour() {
-    await ReconcileService.reconcileAll() // enqueues and returns
-  }
-
-  public static async reconcileForms() {
     await ReconcileService.reconcileAll() // enqueues and returns
   }
 }
@@ -92,9 +90,16 @@ for (const config of FORM_CONFIGS) {
 This fails silently — no error, no warning, the worker boots clean — and surfaces only when N−1 of N jobs never happened in production. To schedule N variants, either register N distinct `(class, method)` pairs, or — the idiomatic fix — schedule one method once whose backgrounded job fans out at runtime:
 
 ```ts
-// RIGHT — schedule one method ONCE; the backgrounded job it enqueues loops at run time
-// (reconcileForms calls ReconcileService.reconcileAll(), whose _reconcileAll job does the looping)
-await ScheduledJobs.schedule('0 13 * * *', 'reconcileForms')
+// RIGHT — schedule the cadence method ONCE; the backgrounded service it calls loops at run time
+export default class ScheduledJobs extends ApplicationScheduledService {
+  public static async scheduleAllJobs() {
+    await this.schedule('0 13 * * *', 'daily') // 13:00 UTC daily
+  }
+
+  public static async daily() {
+    await ReconcileService.reconcileAll() // its job enqueues one _reconcileForm job per config
+  }
+}
 ```
 
 ## Per-user cadence across time zones
@@ -128,7 +133,7 @@ export default class EndOfDayService extends ApplicationBackgroundedService {
     // local hour at this instant is END_OF_DAY_HOUR. Selecting IDs only,
     // never hydrating full records.
     const timeZones = timeZonesAtLocalHour(DateTime.fromISO(nowIso), END_OF_DAY_HOUR)
-    await User.where({ timeZone: timeZones }).pluckEach('id', async (id: string) => {
+    await User.where({ timeZone: timeZones }).pluckEach('id', async id => {
       await this.background('_runEndOfDay', id)
     })
   }

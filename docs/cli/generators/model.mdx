@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: model
 pagination_prev: null
-ai_summary: "The generate:model command creates a Dream model with migration, spec factory, and serializer. Supports various column types (uuid, citext, encrypted, string, text, date, datetime, time, timetz, integer, decimal, enum, belongs_to), arrays, optional columns, custom connection/table/model names, and admin/internal serializer variants."
+ai_summary: "The generate:model command creates a Dream model with migration, spec factory, and serializer. Supports various column types (uuid, citext, encrypted, string, text, date, datetime, time, timetz, integer, decimal, enum, belongs_to), arrays, optional columns, custom connection/table/model names, and admin/internal serializer variants. Refuses to replace existing files unless passed --overwrite or --skip-existing."
 ---
 
 import PackageManagerTabs from '@site/src/components/ui/package-manager-tabs'
@@ -34,7 +34,7 @@ The `generate:model` CLI documentation follows below, but more details about gen
 
   - `uuid`, `uuid[]`: a column optimized for storing UUIDs
   - `citext`, `citext[]`: case insensitive text (indexes and queries are automatically case insensitive)
-  - `encrypted`: encrypted text (used in conjunction with the `@deco.Encrypted` decorator)
+  - `encrypted`: encrypted text (used in conjunction with the `@deco.Encrypted` decorator). For `ssn:encrypted`, the migration adds an `encrypted_ssn` column and the model declares `@deco.Encrypted() public ssn: DreamColumn<User, 'ssn'>`
   - `string`, `string[]`: varchar; allowed length defaults to 255, but may be customized, e.g.: `subtitle:string:128` or `subtitle:string:128:optional`
   - `text`, `text[]`
   - `date`, `date[]`
@@ -63,6 +63,8 @@ The generator includes `id`, `created_at`, `updated_at`, `deleted_at`, and `@Sof
 
 ### Options
 
+- `--overwrite`: Replace the model, spec, factory and serializer files when they already exist. Without it or `--skip-existing`, the generator writes nothing and lists the existing files when any of them, or the migration it would write, already exists. An existing migration is kept even with `--overwrite`, since it may already have run.
+- `--skip-existing`: Keep the model, spec, factory, serializer and migration files that already exist, write only the missing ones, and list each file kept. No migration is written when the model file already exists. Cannot be combined with `--overwrite`.
 - `--no-serializer`: Do not generate a serializer for the model.
 - `--no-soft-delete`: Skip the default `@SoftDelete()` decorator and `deleted_at` column, so `destroy()` permanently removes rows instead of marking them removed.
 - `--connection-name <connectionName>`: The db connection you want this attached to (defaults to the default db connection) (default: "default").

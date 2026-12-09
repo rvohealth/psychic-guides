@@ -83,6 +83,15 @@ const fullTextSearchedRecipes = await Recipe.passthrough({ locale: 'en-US' })
   .cursorPaginate({ cursor })
 ```
 
+### At the call site, not in an association declaration
+
+The similarity operators work in a query's own `where` and in the `and` clause of a join or association query. They aren't accepted in the `and`, `andNot` or `andAny` of a `@deco.HasMany` or `@deco.HasOne` declaration — that is a compile error. Apply the condition where you query instead:
+
+```ts
+await user.associationQuery('posts', { and: { body: ops.similarity('hello') } }).all()
+await User.innerJoin('posts', { and: { body: ops.similarity('hello') } }).all()
+```
+
 ## Score thresholds
 
 All similarity operators accept an optional `score` parameter that controls the matching threshold:

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: sti-child
-ai_summary: 'The generate:sti-child command creates STI (Single Table Inheritance) child models that extend a parent model. Requires parent model to be created first with --sti-base-serializer flag. Supports the same column types as the model generator except belongs_to, plus --no-serializer, --model-name, --admin-serializers, and --internal-serializers options. ALTERs the parent table (no migration if no columns), rejects belongs_to columns, and never accepts --no-soft-delete.'
+ai_summary: 'The generate:sti-child command creates STI (Single Table Inheritance) child models that extend a parent model. Requires parent model to be created first with --sti-base-serializer flag. Supports the same column types as the model generator except belongs_to, plus --no-serializer, --model-name, --admin-serializers, and --internal-serializers options. ALTERs the parent table (no migration if no columns), rejects belongs_to columns, and never accepts --no-soft-delete. Refuses to replace existing files unless passed --overwrite or --skip-existing.'
 ---
 
 import PackageManagerTabs from '@site/src/components/ui/package-manager-tabs'
@@ -72,6 +72,8 @@ You can also create an STI parent using the model generator:
 
 ### Options
 
+- `--overwrite`: Replace the model, spec, factory and serializer files when they already exist. Without it or `--skip-existing`, the generator writes nothing and lists the existing files when any of them, or the migration it would write, already exists. An existing migration is kept even with `--overwrite`, since it may already have run.
+- `--skip-existing`: Keep the model, spec, factory, serializer and migration files that already exist, write only the missing ones, and list each file kept. No migration is written when the model file already exists. Cannot be combined with `--overwrite`.
 - `--no-serializer`: Skip generating a serializer for the child model.
 - `--model-name <modelName>`: Explicit model class name to use instead of the auto-generated one (e.g. `--model-name=Kitchen` for `Room/Kitchen`).
 - `--admin-serializers`: Generate admin serializer variants (`AdminSerializer` and `AdminSummarySerializer`) in addition to the default serializers.

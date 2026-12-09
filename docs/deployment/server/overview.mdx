@@ -11,8 +11,9 @@ ai_summary: >-
   gotcha, short-lived passwords (RDS IAM tokens via a password function), read
   replica configuration (REPLICA_DB_HOST), health checks (the scaffold's
   commented-out route; API vs WebSocket differences), running migrations in
-  production (migrate-as-smoke-test, combining migrate+seed, the two-deploy
-  column-drop rule), and debugging a deployed service.
+  production (migrate-as-smoke-test, including the Redis Cluster readiness wait, combining migrate+seed, the two-deploy
+  column-drop rule), running a one-off job (a backfill or data repair) as an
+  app CLI command in a deployed image, and debugging a deployed service.
 ---
 
 # deployment overview
@@ -174,8 +175,9 @@ Running `node ./dist/src/conf/system/cli.js db:migrate` exercises the Psychic bo
 3. Every required variable that boot reads through `AppEnv` (`conf/app.ts`, `conf/dream.ts`, initializers) must be set, or boot throws naming it.
 4. Models, serializers, controllers, services and initializers load, so their import-time errors surface.
 5. A database connection is established using the configured credentials, including TLS negotiation.
+6. `PsychicAppWorkers.init` waits for the scaffold's production Redis `Cluster` queue connection to be ready, so a jobs Redis the task can't reach fails it after 60 seconds with `Failed to refresh slots cache.`
 
-Only then does Kysely start applying pending migrations. Any failure in steps 1–5 fails the migrate task before the schema changes — meaning a separate container "boot smoke" task is redundant. The migrate task itself is the smoke test, and it covers strictly more: missing env vars, registry-time import errors, malformed DB credentials, TLS handshake failures, and network reachability all surface here.
+Only then does Kysely start applying pending migrations. Any failure in steps 1–6 fails the migrate task before the schema changes — meaning a separate container "boot smoke" task is redundant. The migrate task itself is the smoke test, and it covers strictly more: missing env vars, registry-time import errors, malformed DB credentials, TLS handshake failures, and database and Redis network reachability all surface here.
 
 `db:migrate` boots with integrity checks bypassed, so route building, the OpenAPI document, and the check that every model's table is in the schema run only when the web, websocket and worker processes boot.
 
@@ -192,6 +194,44 @@ If migrate fails, seed never runs and the task exits non-zero. If migrate succee
 ### Dropping a column takes two deploys
 
 A rolling deploy runs the migration while containers built from the previous image are still serving traffic. If that migration drops a column, containers still running the old code can fail mid-request the moment the column disappears out from under them. Dropping a column is therefore a two-deploy process: first deploy declares the column ignored in the model (so the old code stops depending on it while the column still exists), and only the following deploy's migration actually drops it.
+
+## Running a one-off job in a deployed environment {#running-a-one-off-job-in-a-deployed-environment}
+
+A one-off job against a deployed database, such as a backfill or a data correction, is a command in your app's own `src/conf/system/cli.ts`, reviewed and deployed like any other change. Register it before `program.parse(process.argv)`, keep the job in its own module, and import that module inside the action so other `psy` commands never load it:
+
+```ts
+// src/conf/system/cli.ts
+PsychicCLI.provide(program, { initializePsychicApp, seedDb })
+
+program
+  .command('backfill-place-slugs')
+  .description('Sets slug on every Place that has none')
+  .action(async () => {
+    await initializePsychicApp()
+    const { default: backfillPlaceSlugs } = await import('#src/scripts/backfillPlaceSlugs.js')
+    await backfillPlaceSlugs()
+    process.exit()
+  })
+
+program.parse(process.argv)
+```
+
+```ts
+// src/scripts/backfillPlaceSlugs.ts
+import Place from '#models/Place.js'
+
+export default async function backfillPlaceSlugs() {
+  await Place.where({ slug: null }).findEach(async place => {
+    await place.update({ slug: place.name.toLowerCase().replace(/\W+/g, '-') })
+  })
+}
+```
+
+Run it locally with `pnpm psy backfill-place-slugs`, which, like other `psy` commands, targets the test database unless you set `NODE_ENV`. In a deployed image, run `node ./dist/src/conf/system/cli.js backfill-place-slugs` as a one-off task, the same entrypoint the migrate task uses.
+
+The command acts on whatever database that deployment is configured for. A staging deployment runs `NODE_ENV=production` too, so check which deployment you are in before running it.
+
+A data repair that changes rows through the models belongs in a command like this, not in a migration: a model write in a migration runs outside the migration's transaction. Soft-deleting rows is one such repair; see [soft-deleting through Dream](/docs/models/destroying).
 
 ## Debugging a deployed service
 

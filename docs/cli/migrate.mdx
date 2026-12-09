@@ -25,7 +25,7 @@ NODE_ENV=test {{PM}} psy db:migrate`}
 - `--skip-sync`: Skips syncing local schema after running migrations.
 - `-h, --help`: Display help for command.
 
-Type sync only runs when `NODE_ENV=test` — generated types (`src/types/db.ts`, `src/types/dream.ts`) are only ever built from the test database. Running `db:migrate` against development migrates that database but does not update `src/types/`; run it under the default test environment as well so the types stay current. If sync fails after a migration (for example, a model still references a renamed table), Dream reverts the generated type files to their pre-sync content. The migration itself is unaffected — it already committed and is recorded as applied — so there's no need to `db:rollback` on the assumption the two are out of sync; fix the underlying problem and run `psy sync` to regenerate the types.
+Type sync only runs when `NODE_ENV=test` — generated types (`src/types/db.ts`, `src/types/dream.ts`) are only ever built from the test database. Running `db:migrate` against development migrates that database but does not update `src/types/`; run it under the default test environment as well so the types stay current. If sync fails after a migration (for example, a model still references a renamed table), Dream reverts the generated type files to their pre-sync content. The migration itself is unaffected — it already committed and is recorded as applied — so there's no need to `db:rollback` on the assumption the two are out of sync; fix the underlying problem and re-run `psy db:migrate`, which applies no migration twice and goes straight back to the sync. Don't reach for `psy sync` on its own here: it boots the app with its integrity checks on, so it fails against the reverted types whenever a model or serializer already uses a table or column the migration added.
 
 ## db\:rollback
 
@@ -73,6 +73,8 @@ NODE_ENV=test {{PM}} psy db:drop`}
 
 Runs `db:drop` (safely), `db:create`, `db:migrate`, and `db:seed`.
 
+If the sync after the migrations fails, fix the problem and re-run `db:reset`, or re-run `db:migrate` followed by `DREAM_SEED_DB_IN_TEST=1 psy db:seed`.
+
 <PackageManagerTabs
   code={`NODE_ENV=development {{PM}} psy db:reset
 NODE_ENV=test {{PM}} psy db:reset`}
@@ -108,5 +110,7 @@ Fails if migrations need to be run.
 ## Troubleshooting
 
 **"Corrupted migrations" error**: the database has recorded a migration whose file is missing — usually after switching between branches with different migrations, or after renaming a migration file that already ran. On the test database, fix it with `db:reset`. Never rename a migration to reorder it; `db:migrate` already runs every pending migration, including ones that sort between migrations that have already run.
+
+**Sync fails on a column whose attribute maps back to a different column name**: Dream names a column's attribute by camelizing the column name, and a query naming that attribute targets the attribute's snake_cased name. A hand-written column such as `address_line_1` becomes the attribute `addressLine1`, which maps back to `address_line1`, so `sync` (and with it `db:migrate` and `db:reset`) fails before writing any generated file, listing each such column. Rename the column in a migration (`address_line_1` to `address_line1`, the name Dream's generators write), or, when it can't be renamed, add the attribute to the model's [`ignoredColumns`](/docs/migrations/overview#dropping-a-column).
 
 For full details, see the [migration documentation](/docs/migrations/overview)

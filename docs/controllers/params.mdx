@@ -47,12 +47,16 @@ export default class V1HostPlacesController extends V1HostBaseController {
     const bigint = this.castParam('hostId', 'bigint')
     const date = this.castParam('checkIn', 'date')
     const datetime = this.castParam('startsAt', 'datetime')
+    const time = this.castParam('checkInTime', 'time') // ClockTime
+    const timetz = this.castParam('opensAt', 'timetz') // ClockTimeTz
     const number = this.castParam('price', 'number')
     const string = this.castParam('name', 'string')
     const plan = this.castParam('plan', 'string', { enum: ['basic', 'premium']})
   }
 }
 ```
+
+`castParam` accepts the same type names as Dream's [OpenAPI shorthands](/docs/openapi/serializers#openapi-shorthand-types), so `'date-time'` works as `'datetime'` does and `'decimal'` casts as a `'number'`.
 
 In addition to these primitive types, Psychic also supports array variants:
 
@@ -64,6 +68,7 @@ export default class V1HostPlacesController extends V1HostBaseController {
     const bigints = this.castParam('hostIds', 'bigint[]')
     const dates = this.castParam('checkIns', 'date[]')
     const datetimes = this.castParam('startTimes', 'datetime[]')
+    const times = this.castParam('checkInTimes', 'time[]')
     const numbers = this.castParam('prices', 'number[]')
     const strings = this.castParam('names', 'string[]')
     const plans = this.castParam('plans', 'string[]', {
@@ -75,12 +80,11 @@ export default class V1HostPlacesController extends V1HostBaseController {
 
 ### Bounding length and range
 
-Beyond `enum`/`allowNull`, `castParam` also enforces size bounds: `minLength`/`maxLength` on a `'string'`, and `minimum`/`maximum` on a `'number'`/`'integer'`/`'bigint'`. All four are inclusive and checked *after* type coercion; a violation throws and Psychic renders it as a `400`. `extractParams` takes no bound options, so `castParam` each field that needs one. Bound untrusted request input at the boundary rather than validating it later in a model or service:
+Beyond `enum`/`allowNull`, `castParam` also enforces size bounds: `minLength`/`maxLength` on a `'string'`, and `minimum`/`maximum` on a `'number'`/`'integer'`/`'bigint'`. All four are inclusive and checked *after* type coercion; a violation throws and Psychic renders it as a `400`. These bounds are for request input no model validates, such as a search term or a filter value. A bound on a saved column belongs in the model ([constraints and validations](/docs/models/validations/overview#constraints-and-validations)), which is also why `extractParams` takes no bound options:
 
 ```ts
-this.castParam('title', 'string', { minLength: 1, maxLength: 200 })
-this.castParam('nightlyRateCents', 'integer', { minimum: 0, maximum: 100_000_000 })
-this.castParam('sleeps', 'integer', { minimum: 1, maximum: 20, allowNull: true })
+this.castParam('search', 'string', { minLength: 2, maxLength: 200, allowNull: true })
+this.castParam('minSleeps', 'integer', { minimum: 1, maximum: 20, allowNull: true })
 ```
 
 For array casts (`'string[]'`, `'integer[]'`, …) the bounds apply **element-wise** — each element must satisfy them — and `bigint` range checks compare without precision loss.
@@ -146,7 +150,15 @@ export default class V1HostPlacesController extends V1HostBaseController {
 
 The `allowed` array is compile-time constrained to the model's param-safe column names, so passing a protected column (primary key, timestamps, `deletedAt`, STI `type`, belongs-to foreign keys, polymorphic type fields, or any column declared in `paramUnsafeColumns`) is a TypeScript error. At runtime, the array is intersected against the model's `paramSafeColumnsOrFallback()` set, so anything that bypasses the type system still fails closed.
 
-The allowlist may name real columns, [encrypted](/docs/models/decorators/encrypted) properties, and [virtual](/docs/models/decorators/virtual) properties. An encrypted param is accepted as a `string` (or `string | null`, following the backing column's nullability), or as the shape its `@deco.Encrypted({ openapi })` declares; a virtual param takes the type declared in `@deco.Virtual(...)`. `extractParams` enforces those types in TypeScript; at runtime it checks the top-level type only, not an object shape's properties.
+The allowlist may name real columns, [encrypted](/docs/models/decorators/encrypted) properties, and [virtual](/docs/models/decorators/virtual) properties. An encrypted param is accepted as the shape its `@deco.Encrypted({ openapi })` declares (`string` without one), plus `null` when the backing encrypted column allows it; a virtual param takes the shape declared in `@deco.Virtual(...)`; a `json`/`jsonb` column takes the shape its model declares with [`@deco.JSON`](/docs/models/decorators/json). `extractParams` enforces those types in TypeScript, and at runtime checks each value against the whole declared shape, answering a mismatch with a `400`:
+
+- An object, an array of objects, a nested shape or a composition (`anyOf`, say) is checked as submitted, without type coercion.
+- A primitive is cast as `castParam` casts it (so `'true'` and `'5'` from a query string still pass), then checked against the declaration's `enum`, `format` and other constraints such as `maxLength`, `pattern` or `minimum`. A `date`, `date-time`, `time` or `timetz` comes back as a `CalendarDate`, `DateTime`, `ClockTime` or `ClockTimeTz`.
+- An array column, or an array-typed virtual or encrypted property, takes an array: a bare value is a `400`, not a one-element array. A `null` element is a `400` unless the declared items admit null.
+
+The model's declaration governs whether or not request validation is on, and whatever the endpoint's `@OpenAPI` request body says.
+
+A request body can tell a single value from a one-element array, so `extractParams` doesn't guess. A query string can't: to read `?tags=red` as `['red']`, use `castParam('tags', 'string[]')`, or turn on [query validation](/docs/openapi/validation) for the endpoint.
 
 `extractParams` is the canonical primitive for controllers handling user-editable models. The generator emits it for every scaffolded create / update action.
 
