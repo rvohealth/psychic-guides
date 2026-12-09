@@ -18,18 +18,58 @@ re-sorting transaction, the position may temporarily collide.
 ```console
 pnpm psy g:migration --help
 pnpm psy g:migration add-deferrable-unique-constraint-on-rooms
+# after writing the failing spec, filling in the migration, adding
+# @deco.Sortable and ordering Place#rooms by position
 pnpm psy db:migrate
 pnpm uspec spec/unit/models/Room.spec.ts
 pnpm uspec
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
 
 ``````
+diff --git a/api/spec/unit/controllers/Visitor/V1/PlacesController.spec.ts b/api/spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
+index 22d9ff6..03ded27 100644
+--- a/api/spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
++++ b/api/spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
+@@ -66,7 +66,6 @@ describe('Visitor/V1/PlacesController', () => {
+         const { body } = await subject(place, 200)
+ 
+         expect(body).toEqual(expectedShowBody({ place, kitchen, bathroom, bedroom, den, livingRoom }))
+-        expect(body).toHaveProperty('rooms.length', 5)
+       })
+     })
+   })
+@@ -122,7 +121,6 @@ describe('Visitor/V1/PlacesController', () => {
+         const { body } = await subject(place, 200)
+ 
+         expect(body).toEqual(expectedShowBody({ place, kitchen, bathroom, bedroom, den, livingRoom }))
+-        expect(body).toHaveProperty('rooms.length', 5)
+       })
+     })
+   })
+@@ -170,8 +168,7 @@ function expectedShowBody({
+     style: 'cabin',
+     displayStyle: 'cabaña rústica',
+ 
+-    // Rooms have no order yet, so the spec can't expect one
+-    rooms: expect.arrayContaining([
++    rooms: [
+       {
+         id: kitchen.id,
+         type: 'Kitchen',
+@@ -221,6 +218,6 @@ function expectedShowBody({
+         displayType: 'sala de estar',
+         title: 'The Spanish livingRoom title',
+       },
+-    ]) as unknown,
++    ],
+   }
+ }
 diff --git a/api/spec/unit/models/Room.spec.ts b/api/spec/unit/models/Room.spec.ts
 index cba31fa..1bfa16f 100644
 --- a/api/spec/unit/models/Room.spec.ts
@@ -89,11 +129,11 @@ index 4a48792..95ea1d7 100644
    public createdAt: DreamColumn<Room, 'createdAt'>
    public updatedAt: DreamColumn<Room, 'updatedAt'>
    public deletedAt: DreamColumn<Room, 'deletedAt'>
-diff --git a/api/src/db/migrations/1793241030653-add-deferrable-unique-constraint-on-rooms.ts b/api/src/db/migrations/1793241030653-add-deferrable-unique-constraint-on-rooms.ts
+diff --git a/api/src/db/migrations/1796784744086-add-deferrable-unique-constraint-on-rooms.ts b/api/src/db/migrations/1796784744086-add-deferrable-unique-constraint-on-rooms.ts
 new file mode 100644
 index 0000000..556bb0a
 --- /dev/null
-+++ b/api/src/db/migrations/1793241030653-add-deferrable-unique-constraint-on-rooms.ts
++++ b/api/src/db/migrations/1796784744086-add-deferrable-unique-constraint-on-rooms.ts
 @@ -0,0 +1,19 @@
 +import { DreamMigrationHelpers } from '@rvoh/dream/db'
 +import { Kysely } from 'kysely'

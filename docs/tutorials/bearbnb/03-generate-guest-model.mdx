@@ -16,7 +16,7 @@ pnpm psy g:model Guest User:belongs_to
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -125,11 +125,11 @@ index 0000000..6a67825
 +
 +export const GuestSerializer = (guest: Guest) =>
 +  GuestSummarySerializer(guest)
-diff --git a/api/src/db/migrations/1793240446530-create-guest.ts b/api/src/db/migrations/1793240446530-create-guest.ts
+diff --git a/api/src/db/migrations/1796784337820-create-guest.ts b/api/src/db/migrations/1796784337820-create-guest.ts
 new file mode 100644
 index 0000000..b66e904
 --- /dev/null
-+++ b/api/src/db/migrations/1793240446530-create-guest.ts
++++ b/api/src/db/migrations/1796784337820-create-guest.ts
 @@ -0,0 +1,28 @@
 +import { Kysely, sql } from 'kysely'
 +

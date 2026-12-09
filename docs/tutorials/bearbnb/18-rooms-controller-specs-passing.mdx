@@ -23,13 +23,14 @@ Note the changes in api/spec/unit/controllers/V1/Host/Places/RoomsController.spe
 2. The request body to the create and update endpoints is changed to reflect the STI child we are creating/updating.
 
 ```console
+# after updating the spec, the factories and the controllers
 pnpm psy sync
 pnpm build:spec # to surface any errors so you can fix them
 pnpm uspec spec/unit/controllers/V1/Host/Places/RoomsController.spec.ts
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -436,6 +437,52 @@ index e7ad092..5f6d8be 100644
 +  @deco.HasMany('Room', { dependent: 'destroy' })
 +  public rooms: Room[]
  }
+diff --git a/api/src/app/models/Room/Den.ts b/api/src/app/models/Room/Den.ts
+index 6cac44b..6bfa8ba 100644
+--- a/api/src/app/models/Room/Den.ts
++++ b/api/src/app/models/Room/Den.ts
+@@ -1,5 +1,5 @@
+ import { STI } from '@rvoh/dream'
+-import { DreamColumn, DreamSerializers } from '@rvoh/dream/types'
++import { DreamSerializers } from '@rvoh/dream/types'
+ import Room from '#models/Room.js'
+ 
+ @STI(Room)
+@@ -10,5 +10,4 @@ export default class Den extends Room {
+       summary: 'Room/DenSummarySerializer',
+     }
+   }
+-
+ }
+diff --git a/api/src/app/models/Room/LivingRoom.ts b/api/src/app/models/Room/LivingRoom.ts
+index caba904..dc5b37a 100644
+--- a/api/src/app/models/Room/LivingRoom.ts
++++ b/api/src/app/models/Room/LivingRoom.ts
+@@ -1,5 +1,5 @@
+ import { STI } from '@rvoh/dream'
+-import { DreamColumn, DreamSerializers } from '@rvoh/dream/types'
++import { DreamSerializers } from '@rvoh/dream/types'
+ import Room from '#models/Room.js'
+ 
+ @STI(Room)
+@@ -10,5 +10,4 @@ export default class LivingRoom extends Room {
+       summary: 'Room/LivingRoomSummarySerializer',
+     }
+   }
+-
+ }
+diff --git a/api/src/conf/routes.ts b/api/src/conf/routes.ts
+index a84ce45..409d8ed 100644
+--- a/api/src/conf/routes.ts
++++ b/api/src/conf/routes.ts
+@@ -7,7 +7,6 @@ export default function routes(r: PsychicRouter) {
+     r.namespace('host', r => {
+       r.resources('places', r => {
+         r.resources('rooms')
+-
+       })
+     })
+   })
 diff --git a/api/src/openapi/mobile.openapi.json b/api/src/openapi/mobile.openapi.json
 index 4f186d0..a0ec6d8 100644
 --- a/api/src/openapi/mobile.openapi.json
@@ -770,10 +817,10 @@ index dada378..8d80904 100644
                      "type": [
                        "integer",
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index facc6e2..4d7d356 100644
+index 6bf434e..923f3c2 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
-@@ -420,6 +420,15 @@ export const schema = {
+@@ -428,6 +428,15 @@ export const schema = {
          requiredAndClauses: null,
          passthroughAndClauses: null,
        },

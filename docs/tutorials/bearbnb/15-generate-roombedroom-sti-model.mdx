@@ -17,7 +17,7 @@ pnpm psy db:migrate
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -83,11 +83,11 @@ index 0000000..a758a17
 +export const RoomBedroomSerializer = (bedroom: Bedroom) =>
 +  RoomSerializer(Bedroom, bedroom)
 +    .attribute('bedTypes')
-diff --git a/api/src/db/migrations/1793240667221-create-room-bedroom.ts b/api/src/db/migrations/1793240667221-create-room-bedroom.ts
+diff --git a/api/src/db/migrations/1796784552155-create-room-bedroom.ts b/api/src/db/migrations/1796784552155-create-room-bedroom.ts
 new file mode 100644
 index 0000000..55d5d4c
 --- /dev/null
-+++ b/api/src/db/migrations/1793240667221-create-room-bedroom.ts
++++ b/api/src/db/migrations/1796784552155-create-room-bedroom.ts
 @@ -0,0 +1,31 @@
 +import { Kysely, sql } from 'kysely'
 +
@@ -521,7 +521,7 @@ index b4348f8..6109591 100644
      'RoomSummarySerializer',
    ],
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index e450fe4..47fd445 100644
+index 0ed4ab0..15bc447 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
 @@ -64,9 +64,11 @@ import {
@@ -536,7 +536,7 @@ index e450fe4..47fd445 100644
    PlaceStylesEnumValues,
    RoomTypesEnumValues,
  } from './db.js'
-@@ -426,6 +428,7 @@ export const schema = {
+@@ -434,6 +436,7 @@ export const schema = {
      },
      nonJsonColumnNames: [
        'bathOrShowerStyle',
@@ -544,7 +544,7 @@ index e450fe4..47fd445 100644
        'createdAt',
        'deletedAt',
        'id',
-@@ -444,6 +447,15 @@ export const schema = {
+@@ -452,6 +455,15 @@ export const schema = {
          allowNull: true,
          isArray: false,
        },
@@ -560,7 +560,7 @@ index e450fe4..47fd445 100644
        createdAt: {
          coercedType: {} as DateTime,
          enumType: null,
-@@ -626,6 +638,7 @@ export const connectionTypeConfig = {
+@@ -643,6 +655,7 @@ export const connectionTypeConfig = {
        Place: 'places',
        Room: 'rooms',
        'Room/Bathroom': 'rooms',

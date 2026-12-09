@@ -13,6 +13,9 @@ Set up polymorphic associations between LocalizedText and Host/Place/Room
 Create a default LocalizedText for each Host/Place/Room
 
 ```console
+# after writing the failing model specs, adding the associations and
+# hooks, and editing the (not yet run) LocalizedText migration to make
+# title and markdown nullable and add the unique index
 pnpm psy db:migrate
 pnpm uspec spec/unit/models
 ```
@@ -20,6 +23,7 @@ pnpm uspec spec/unit/models
 Also flesh out the LocalizedText controller. Since LocalizedText belongs to different types (Host/Place/Room), restricting the controller to only allow access to owned LocalizedText requires a different strategy. The switch statement used is future proofed so that if LocalizedText is added to another model in the future, access will automatically be restricted until it is explicitly added to the controller. Note that not-found (404) is a design choice that aligns with the not-found response returned when associationQuery(...).findOrFail(...) is used to limit access to owned resources; however, forbidden (403) could have been used instead.
 
 ```console
+# after writing the controller spec and fleshing out the controller
 pnpm uspec spec/unit/controllers/V1/Host/LocalizedTextsController.spec.ts
 ```
 
@@ -30,17 +34,17 @@ pnpm uspec
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
 
 ``````
 diff --git a/api/spec/factories/LocalizedTextFactory.ts b/api/spec/factories/LocalizedTextFactory.ts
-index 7847e79..7273108 100644
+index 7847e79..fc15b5e 100644
 --- a/api/spec/factories/LocalizedTextFactory.ts
 +++ b/api/spec/factories/LocalizedTextFactory.ts
-@@ -1,10 +1,12 @@
+@@ -1,11 +1,13 @@
  import { UpdateableProperties } from '@rvoh/dream/types'
  import LocalizedText from '#models/LocalizedText.js'
 +import createPlace from '#spec/factories/PlaceFactory.js'
@@ -49,10 +53,12 @@ index 7847e79..7273108 100644
  
  export default async function createLocalizedText(attrs: UpdateableProperties<LocalizedText> = {}) {
    return await LocalizedText.create({
+-    locale: 'en-US',
 +    localizable: attrs.localizable ?? (await createPlace()),
-     locale: 'en-US',
++    locale: 'es-ES',
      title: `LocalizedText title ${++counter}`,
      markdown: `LocalizedText markdown ${counter}`,
+     ...attrs,
 diff --git a/api/spec/unit/controllers/V1/Host/LocalizedTextsController.spec.ts b/api/spec/unit/controllers/V1/Host/LocalizedTextsController.spec.ts
 index 301c8e5..3120c0a 100644
 --- a/api/spec/unit/controllers/V1/Host/LocalizedTextsController.spec.ts
@@ -603,10 +609,10 @@ index 8fd3fc7..b8565d9 100644
 +    await this.txn(txn).createAssociation('localizedTexts', { locale: 'en-US' })
 +  }
  }
-diff --git a/api/src/db/migrations/1793240746772-create-localized-text.ts b/api/src/db/migrations/1793240746772-create-localized-text.ts
+diff --git a/api/src/db/migrations/1796784611084-create-localized-text.ts b/api/src/db/migrations/1796784611084-create-localized-text.ts
 index 978878c..87d399e 100644
---- a/api/src/db/migrations/1793240746772-create-localized-text.ts
-+++ b/api/src/db/migrations/1793240746772-create-localized-text.ts
+--- a/api/src/db/migrations/1796784611084-create-localized-text.ts
++++ b/api/src/db/migrations/1796784611084-create-localized-text.ts
 @@ -1,4 +1,4 @@
 -import { Kysely, sql } from 'kysely'
 +import { Kysely, sql, type SqlBool } from 'kysely'
@@ -1043,7 +1049,7 @@ index b6e5538..0f826c1 100644
      'PlaceSummarySerializer',
      'Room/BathroomSerializer',
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index 4d7d356..188991c 100644
+index 923f3c2..4238c10 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
 @@ -66,11 +66,15 @@ import {
@@ -1062,7 +1068,7 @@ index 4d7d356..188991c 100644
    PlaceStylesEnumValues,
    RoomTypesEnumValues,
  } from './db.js'
-@@ -300,6 +304,15 @@ export const schema = {
+@@ -306,6 +310,15 @@ export const schema = {
          requiredAndClauses: null,
          passthroughAndClauses: null,
        },
@@ -1078,7 +1084,7 @@ index 4d7d356..188991c 100644
        places: {
          type: 'HasMany',
          foreignKey: null,
-@@ -320,6 +333,119 @@ export const schema = {
+@@ -326,6 +339,121 @@ export const schema = {
        },
      },
    },
@@ -1183,6 +1189,8 @@ index 4d7d356..188991c 100644
 +      },
 +    },
 +    virtualColumns: [],
++    jsonDecoratedColumns: [],
++    encryptedAttributes: {},
 +    associations: {
 +      localizable: {
 +        type: 'BelongsTo',
@@ -1198,7 +1206,7 @@ index 4d7d356..188991c 100644
    places: {
      serializerKeys: ['default', 'summary'],
      scopes: {
-@@ -420,6 +546,15 @@ export const schema = {
+@@ -428,6 +556,15 @@ export const schema = {
          requiredAndClauses: null,
          passthroughAndClauses: null,
        },
@@ -1214,9 +1222,9 @@ index 4d7d356..188991c 100644
        rooms: {
          type: 'HasMany',
          foreignKey: 'placeId',
-@@ -543,6 +678,15 @@ export const schema = {
-     },
-     virtualColumns: [],
+@@ -553,6 +690,15 @@ export const schema = {
+     jsonDecoratedColumns: [],
+     encryptedAttributes: {},
      associations: {
 +      localizedTexts: {
 +        type: 'HasMany',
@@ -1230,7 +1238,7 @@ index 4d7d356..188991c 100644
        place: {
          type: 'BelongsTo',
          foreignKey: 'placeId',
-@@ -656,6 +800,7 @@ export const connectionTypeConfig = {
+@@ -673,6 +819,7 @@ export const connectionTypeConfig = {
        Guest: 'guests',
        Host: 'hosts',
        HostPlace: 'host_places',

@@ -16,7 +16,7 @@ pnpm psy db:migrate
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -1093,7 +1093,7 @@ index f241f3d..538a900 100644
    ],
  } as const
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index 9c8cc4b..3a56c55 100644
+index c483bbc..f6fadfc 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
 @@ -62,7 +62,7 @@ import {
@@ -1105,7 +1105,7 @@ index 9c8cc4b..3a56c55 100644
  
  export const schema = {
    guests: {
-@@ -199,6 +199,89 @@ export const schema = {
+@@ -203,6 +203,91 @@ export const schema = {
        },
      },
    },
@@ -1190,12 +1190,14 @@ index 9c8cc4b..3a56c55 100644
 +      },
 +    },
 +    virtualColumns: [],
++    jsonDecoratedColumns: [],
++    encryptedAttributes: {},
 +    associations: {},
 +  },
    users: {
      serializerKeys: [],
      scopes: {
-@@ -300,6 +383,7 @@ export const connectionTypeConfig = {
+@@ -311,6 +396,7 @@ export const connectionTypeConfig = {
      models: {
        Guest: 'guests',
        Host: 'hosts',

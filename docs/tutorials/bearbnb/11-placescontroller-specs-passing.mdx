@@ -16,6 +16,7 @@ restart the ESLint server (the `ESLint: Restart ESLint Server`
 command in VSCode / Cursor)
 
 ```console
+# update the generated spec first, then the controllers
 pnpm uspec spec/unit/controllers/V1/Host/PlacesController.spec.ts
 # if it hangs, it's likely that you haven't implemented the controller
 # changes; simply adding `this.ok()` or `this.noContent()` to each action
@@ -23,7 +24,7 @@ pnpm uspec spec/unit/controllers/V1/Host/PlacesController.spec.ts
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -107,6 +108,17 @@ index ee7bac1..b4a9a22 100644
 +    this.currentUser = user
    }
  }
+diff --git a/api/src/app/controllers/V1/BaseController.ts b/api/src/app/controllers/V1/BaseController.ts
+index a30ab80..6f2881c 100644
+--- a/api/src/app/controllers/V1/BaseController.ts
++++ b/api/src/app/controllers/V1/BaseController.ts
+@@ -1,5 +1,3 @@
+ import AuthedController from '../AuthedController.js'
+ 
+-export default class V1BaseController extends AuthedController {
+-
+-}
++export default class V1BaseController extends AuthedController {}
 diff --git a/api/src/app/controllers/V1/Host/BaseController.ts b/api/src/app/controllers/V1/Host/BaseController.ts
 index 1a200d0..c71d4a1 100644
 --- a/api/src/app/controllers/V1/Host/BaseController.ts

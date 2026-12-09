@@ -17,7 +17,7 @@ pnpm psy db:migrate
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -83,11 +83,11 @@ index 0000000..7af4b41
 +export const RoomKitchenSerializer = (kitchen: Kitchen) =>
 +  RoomSerializer(Kitchen, kitchen)
 +    .attribute('appliances')
-diff --git a/api/src/db/migrations/1793240679755-create-room-kitchen.ts b/api/src/db/migrations/1793240679755-create-room-kitchen.ts
+diff --git a/api/src/db/migrations/1796784556828-create-room-kitchen.ts b/api/src/db/migrations/1796784556828-create-room-kitchen.ts
 new file mode 100644
 index 0000000..d798b22
 --- /dev/null
-+++ b/api/src/db/migrations/1793240679755-create-room-kitchen.ts
++++ b/api/src/db/migrations/1796784556828-create-room-kitchen.ts
 @@ -0,0 +1,29 @@
 +import { Kysely, sql } from 'kysely'
 +
@@ -443,7 +443,7 @@ index 6109591..a014277 100644
      'RoomSummarySerializer',
    ],
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index 47fd445..5c8ea9a 100644
+index 15bc447..1cf02e8 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
 @@ -63,10 +63,12 @@ import {
@@ -459,7 +459,7 @@ index 47fd445..5c8ea9a 100644
    BathOrShowerStylesEnumValues,
    BedTypesEnumValues,
    PlaceStylesEnumValues,
-@@ -427,6 +429,7 @@ export const schema = {
+@@ -435,6 +437,7 @@ export const schema = {
        named: [],
      },
      nonJsonColumnNames: [
@@ -467,7 +467,7 @@ index 47fd445..5c8ea9a 100644
        'bathOrShowerStyle',
        'bedTypes',
        'createdAt',
-@@ -438,6 +441,15 @@ export const schema = {
+@@ -446,6 +449,15 @@ export const schema = {
        'updatedAt',
      ],
      columns: {
@@ -483,7 +483,7 @@ index 47fd445..5c8ea9a 100644
        bathOrShowerStyle: {
          coercedType: {} as BathOrShowerStylesEnum | null,
          enumType: {} as BathOrShowerStylesEnum,
-@@ -639,6 +651,7 @@ export const connectionTypeConfig = {
+@@ -656,6 +668,7 @@ export const connectionTypeConfig = {
        Room: 'rooms',
        'Room/Bathroom': 'rooms',
        'Room/Bedroom': 'rooms',
