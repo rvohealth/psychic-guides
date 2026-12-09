@@ -97,7 +97,7 @@ export default class ScheduledJobs extends ApplicationScheduledService {
   }
 
   public static async daily() {
-    await ReconcileService.reconcileAll() // its job enqueues one _reconcileForm job per config
+    await ReconcileService.reconcileAll() // its job fans out one job per item at run time
   }
 }
 ```
