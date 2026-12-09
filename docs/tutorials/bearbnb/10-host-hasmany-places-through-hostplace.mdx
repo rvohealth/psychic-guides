@@ -16,6 +16,7 @@ Association types synced
 Model specs
 
 ```console
+# after writing the failing specs and adding the associations
 pnpm psy db:migrate
 ```
 
@@ -44,7 +45,7 @@ pnpm uspec spec/unit/models
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -179,10 +180,10 @@ index 8368863..641a219 100644
    places: Places
    users: Users
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index 3a56c55..3b60d38 100644
+index f6fadfc..6e58ef1 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
-@@ -132,6 +132,98 @@ export const schema = {
+@@ -134,6 +134,100 @@ export const schema = {
        },
      },
    },
@@ -257,6 +258,8 @@ index 3a56c55..3b60d38 100644
 +      },
 +    },
 +    virtualColumns: [],
++    jsonDecoratedColumns: [],
++    encryptedAttributes: {},
 +    associations: {
 +      host: {
 +        type: 'BelongsTo',
@@ -281,9 +284,9 @@ index 3a56c55..3b60d38 100644
    hosts: {
      serializerKeys: ['default', 'summary'],
      scopes: {
-@@ -188,6 +280,24 @@ export const schema = {
-     },
-     virtualColumns: [],
+@@ -192,6 +286,24 @@ export const schema = {
+     jsonDecoratedColumns: [],
+     encryptedAttributes: {},
      associations: {
 +      hostPlaces: {
 +        type: 'HasMany',
@@ -306,10 +309,10 @@ index 3a56c55..3b60d38 100644
        user: {
          type: 'BelongsTo',
          foreignKey: 'userId',
-@@ -280,7 +390,26 @@ export const schema = {
-       },
-     },
+@@ -286,7 +398,26 @@ export const schema = {
      virtualColumns: [],
+     jsonDecoratedColumns: [],
+     encryptedAttributes: {},
 -    associations: {},
 +    associations: {
 +      hostPlaces: {
@@ -334,7 +337,7 @@ index 3a56c55..3b60d38 100644
    },
    users: {
      serializerKeys: [],
-@@ -383,6 +512,7 @@ export const connectionTypeConfig = {
+@@ -396,6 +527,7 @@ export const connectionTypeConfig = {
      models: {
        Guest: 'guests',
        Host: 'hosts',

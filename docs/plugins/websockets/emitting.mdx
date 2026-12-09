@@ -60,7 +60,8 @@ await ws.emit(user, '/users/ping', { hello: 'world' })
 Since `Ws.emit()` works from any process that initializes `PsychicAppWebsockets`, a common pattern is a backgrounded service that sends a websocket notification once a job completes, then triggers it from a model lifecycle hook:
 
 ```ts
-export class NotificationService extends ApplicationBackgroundedService {
+// app/services/NotificationService.ts
+export default class NotificationService extends ApplicationBackgroundedService {
   public static async placeBooked(booking: Booking) {
     await this.background('_placeBooked', booking.id)
   }

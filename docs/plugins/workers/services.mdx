@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: services
-ai_summary: "Classes extending ApplicationBackgroundedService provide background and backgroundWith methods. Background methods by calling this.background('_methodName', args). Keep job arguments to IDs/scalars — including composed strings that embed a secret — look records up with find, use commit hooks when enqueueing from model lifecycle hooks, hold follow-on work that must not be lost in two timestamps swept by a scheduled job, and never catch-and-continue inside a backgrounded method. backgroundJobConfig is class-level, governing every method on the service, and only priority is overridable per call. Every dispatch appends the BullMQ Job as a final argument, so no parameter of a backgrounded method may carry a default or a ?."
+ai_summary: "Classes extending ApplicationBackgroundedService provide background and backgroundWith methods. Background methods by calling this.background('_methodName', args). Keep job arguments to IDs/scalars — including composed strings that embed a secret — look records up with find, use commit hooks when enqueueing from model lifecycle hooks, hold follow-on work that must not be lost in two timestamps swept by a scheduled job, and never catch-and-continue inside a backgrounded method. backgroundJobConfig is class-level, governing every method on the service, and only priority is overridable per call. Every dispatch appends the BullMQ Job as a final argument, so no parameter of a backgrounded method may carry a default or a ?, and a parameter added later receives the Job in jobs queued before the deploy, so read it defensively. Each service is the default export of its own file under src/app/services/, in a hierarchy that follows inheritance; moving the file renames the service."
 ---
 
 # Services
@@ -33,6 +33,16 @@ class IntercomSync extends ApplicationBackgroundedService {
 ```
 
 Now, from anywhere in your app you can safely call `syncUser` without tying up resources on the api request!
+
+## One service per file
+
+Give each service its own file under `src/app/services/` and make it that file's default export. Psychic discovers services by loading each file's default export, and registering a service gives the class the global name its jobs are queued under, derived from the file's path.
+
+The file hierarchy follows the inheritance chain, as STI's `Room/Bedroom.ts` does. A service that extends `ApplicationBackgroundedService` or `ApplicationScheduledService` sits at the top of `services/` or in a domain folder (`Host/OnboardingService.ts`). A service that extends another service lives in that service's namespace, so `BookingReminderService extends ReminderService` is `ReminderService/BookingReminderService.ts`.
+
+A service class Psychic's loader never registered, such as one that isn't its file's default export, throws when you call `background`, `backgroundWith`, `backgroundWithDelay` or `schedule` on it, with an error laying out the file path each class in its chain should have.
+
+Moving a service's file renames it. Jobs already queued under its old name fail, and schedules registered under the old name keep firing until [`ApplicationScheduledService.unschedule`](./named-workstreams#retiring-a-named-workstream) removes them.
 
 Pass IDs or scalar values to background jobs, not model objects. Job arguments are serialized through Redis; model instances can go stale, bloat Redis memory with a full JSON payload, and lose type information (a Dream date/time object becomes a plain string, an enum becomes an untyped value). Inside the backgrounded implementation, use `find` (not `findOrFail`) and return early if the record no longer exists — a record can be deleted between when the job is queued and when a worker picks it up, and `findOrFail` would throw and trigger the full retry budget (~20 attempts over ~6 days) against a record that will never exist again.
 
@@ -145,6 +155,20 @@ public static async _geocodePlace(placeId: string, attempt: number) {}
 ```
 
 [Scheduled](./scheduled) methods are dispatched the same way but must *not* declare the `Job`: `schedule()` requires every parameter the method declares, so a final `job: Job` becomes an argument the call site has to pass.
+
+### Adding a parameter to a method that already has queued jobs
+
+A parameter added to a backgrounded method receives the `Job` in every job queued before the deploy, and delayed jobs and retries keep those for days. Neither TypeScript nor your specs see it, since every new dispatch passes the new argument. Read the new parameter defensively, falling back to the method's prior behavior:
+
+```ts
+public static async _sendReminder(bookingId: string, channel: 'email' | 'sms') {
+  // jobs queued before this parameter existed pass the Job here instead
+  const resolvedChannel = typeof channel === 'string' ? channel : 'email'
+  // ...
+}
+```
+
+In a method that also declares the `Job`, those older jobs leave `job` undefined and put the `Job` in the new slot, so take it from there too.
 
 ## `backgroundJobConfig` is class-level
 

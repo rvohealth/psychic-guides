@@ -35,7 +35,7 @@ pnpm psy g:model --no-serializer User email:citext phone:encrypted
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -70,7 +70,7 @@ index 0000000..06dac32
 +})
 diff --git a/api/src/app/models/User.ts b/api/src/app/models/User.ts
 new file mode 100644
-index 0000000..9e53d00
+index 0000000..532ae3f
 --- /dev/null
 +++ b/api/src/app/models/User.ts
 @@ -0,0 +1,21 @@
@@ -93,13 +93,13 @@ index 0000000..9e53d00
 +  public deletedAt: DreamColumn<User, 'deletedAt'>
 +
 +  @deco.Encrypted()
-+  public phone: DreamColumn<User, 'encryptedPhone'>
++  public phone: DreamColumn<User, 'phone'>
 +}
-diff --git a/api/src/db/migrations/1793240425799-create-user.ts b/api/src/db/migrations/1793240425799-create-user.ts
+diff --git a/api/src/db/migrations/1796784320185-create-user.ts b/api/src/db/migrations/1796784320185-create-user.ts
 new file mode 100644
 index 0000000..3135e21
 --- /dev/null
-+++ b/api/src/db/migrations/1793240425799-create-user.ts
++++ b/api/src/db/migrations/1796784320185-create-user.ts
 @@ -0,0 +1,26 @@
 +import { DreamMigrationHelpers } from '@rvoh/dream/db'
 +import { Kysely, sql } from 'kysely'

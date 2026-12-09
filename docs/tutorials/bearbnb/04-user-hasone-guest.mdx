@@ -11,11 +11,15 @@ id: bearbnb-04-user-hasone-guest
 User HasOne Guest
 
 Every User automatically creates a Guest
-Each User can have at most one Guest (unique index on user_id foreign key)
+Each User can have at most one Guest (partial unique index on the
+user_id foreign key, so only live Guests count)
+Destroying a User destroys its Guest, since a Guest requires a User
 Sync association types
 
 Run migration:
 ```console
+# after writing the failing spec, adding the association and hook,
+# and adding the unique index to the (not yet run) Guest migration
 pnpm psy db:migrate
 ```
 
@@ -35,12 +39,31 @@ pnpm psy sync
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
 
 ``````
+diff --git a/api/spec/factories/GuestFactory.ts b/api/spec/factories/GuestFactory.ts
+index 8ac1c3a..739d0d8 100644
+--- a/api/spec/factories/GuestFactory.ts
++++ b/api/spec/factories/GuestFactory.ts
+@@ -2,9 +2,10 @@ import { UpdateableProperties } from '@rvoh/dream/types'
+ import Guest from '#models/Guest.js'
+ import createUser from '#spec/factories/UserFactory.js'
+ 
++// Creating a User creates its Guest, so return that one rather than a second
+ export default async function createGuest(attrs: UpdateableProperties<Guest> = {}) {
+-  return await Guest.create({
+-    user: attrs.user ?? (await createUser()),
+-    ...attrs,
+-  })
++  const { user, ...otherAttrs } = attrs
++  const guest = await Guest.findOrFailBy({ user: user ?? (await createUser()) })
++  await guest.update(otherAttrs)
++  return guest
+ }
 diff --git a/api/spec/unit/models/User.spec.ts b/api/spec/unit/models/User.spec.ts
 index 06dac32..d3421d3 100644
 --- a/api/spec/unit/models/User.spec.ts
@@ -62,7 +85,7 @@ index 06dac32..d3421d3 100644
 +  })
  })
 diff --git a/api/src/app/models/User.ts b/api/src/app/models/User.ts
-index 9e53d00..0dcf2ed 100644
+index 532ae3f..ebd5a89 100644
 --- a/api/src/app/models/User.ts
 +++ b/api/src/app/models/User.ts
 @@ -1,6 +1,7 @@
@@ -77,29 +100,42 @@ index 9e53d00..0dcf2ed 100644
 @@ -18,4 +19,12 @@ export default class User extends ApplicationModel {
  
    @deco.Encrypted()
-   public phone: DreamColumn<User, 'encryptedPhone'>
+   public phone: DreamColumn<User, 'phone'>
 +
 +  @deco.AfterCreate()
 +  public async createGuest(this: User, txn: DreamTransaction<Dream> | null) {
 +    this.guest = await this.txn(txn).createAssociation('guest')
 +  }
 +
-+  @deco.HasOne('Guest')
++  @deco.HasOne('Guest', { dependent: 'destroy' })
 +  public guest: Guest
  }
-diff --git a/api/src/db/migrations/1793240446530-create-guest.ts b/api/src/db/migrations/1793240446530-create-guest.ts
-index b66e904..fa06a94 100644
---- a/api/src/db/migrations/1793240446530-create-guest.ts
-+++ b/api/src/db/migrations/1793240446530-create-guest.ts
-@@ -9,7 +9,7 @@ export async function up(db: Kysely<any>): Promise<void> {
-         .primaryKey()
-         .defaultTo(sql`uuidv7()`),
-     )
--    .addColumn('user_id', 'uuid', col => col.references('users.id').onDelete('restrict').notNull())
-+    .addColumn('user_id', 'uuid', col => col.references('users.id').onDelete('restrict').notNull().unique())
-     .addColumn('created_at', 'timestamp', col => col.notNull())
-     .addColumn('updated_at', 'timestamp', col => col.notNull())
-     .addColumn('deleted_at', 'timestamp')
+diff --git a/api/src/db/migrations/1796784337820-create-guest.ts b/api/src/db/migrations/1796784337820-create-guest.ts
+index b66e904..a831c9e 100644
+--- a/api/src/db/migrations/1796784337820-create-guest.ts
++++ b/api/src/db/migrations/1796784337820-create-guest.ts
+@@ -1,4 +1,4 @@
+-import { Kysely, sql } from 'kysely'
++import { Kysely, sql, type SqlBool } from 'kysely'
+ 
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ export async function up(db: Kysely<any>): Promise<void> {
+@@ -20,6 +20,15 @@ export async function up(db: Kysely<any>): Promise<void> {
+     .on('guests')
+     .column('user_id')
+     .execute()
++
++  // at most one live Guest per User
++  await db.schema
++    .createIndex('guests_user_id_unique')
++    .on('guests')
++    .column('user_id')
++    .unique()
++    .where(sql<SqlBool>`deleted_at IS NULL`)
++    .execute()
+ }
+ 
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
 diff --git a/api/src/types/db.ts b/api/src/types/db.ts
 index b26b7b1..6dde270 100644
 --- a/api/src/types/db.ts
@@ -143,10 +179,10 @@ index 901c67b..6c9f10f 100644
 +  serializers: ['GuestSerializer', 'GuestSummarySerializer'],
  } as const
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index 0cd3580..b5bb80d 100644
+index 5c06838..7b59d89 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
-@@ -65,6 +65,73 @@ import {
+@@ -65,6 +65,75 @@ import {
  import {} from './db.js'
  
  export const schema = {
@@ -205,6 +241,8 @@ index 0cd3580..b5bb80d 100644
 +      },
 +    },
 +    virtualColumns: [],
++    jsonDecoratedColumns: [],
++    encryptedAttributes: {},
 +    associations: {
 +      user: {
 +        type: 'BelongsTo',
@@ -220,10 +258,10 @@ index 0cd3580..b5bb80d 100644
    users: {
      serializerKeys: [],
      scopes: {
-@@ -136,7 +203,17 @@ export const schema = {
+@@ -143,7 +212,17 @@ export const schema = {
+         writeType: {} as string,
        },
      },
-     virtualColumns: ['phone'],
 -    associations: {},
 +    associations: {
 +      guest: {
@@ -239,7 +277,7 @@ index 0cd3580..b5bb80d 100644
    },
  } as const
  
-@@ -145,6 +222,7 @@ export const connectionTypeConfig = {
+@@ -152,6 +231,7 @@ export const connectionTypeConfig = {
    allDefaultScopeNames: ['dream:SoftDelete'],
    globalNames: {
      models: {

@@ -185,6 +185,10 @@ export default class PostsController extends PsychicController {
 }
 ```
 
+A request body can also reference a serializer, as in `requestBody: { $serializer: SignupSerializer }`, or nest a `$serializer` inside a hand-written or model-derived body. That serializer, and the serializers it renders, are added to `components.schemas` just as a response's are.
+
+Psychic reads a request sent without a body as `{}`. When a body's schema rejects `{}` — it lists `required` properties, say — `psy sync` renders the request body with `"required": true`, so generated client types require it. Psychic decides this with the same validator request validation uses for that endpoint, so the document and the validator agree on whether the body can be left out.
+
 ## Model-derived request bodies
 
 A Dream model passed to `@OpenAPI` does not by itself produce a request body. With no `requestBody` `params`, Psychic renders no request body at all, so the body is neither documented nor validated. Declare `requestBody: { params: [...] }` on every model-derived create/update, listing the columns the action accepts — mirroring its `extractParams` allowlist — and layer the options below onto that list. Types, nullability, and enum constraints then come from the model:
@@ -202,7 +206,9 @@ export default class UsersController extends PsychicController {
 }
 ```
 
-This still applies when the action can't use `extractParams` directly — an STI create action that reads a `type` discriminator with `castParam` and dispatches through a `switch`, say. The runtime extraction can be custom; the documented request body should still be model-derived.
+This still applies when the action can't use `extractParams` directly — an STI create action that reads a `type` discriminator with `castParam` and dispatches through a `switch`, say. The runtime extraction can be custom; the documented request body should still be model-derived. On an STI base, `params` can name any child's physical column, since every child shares the table, but not a `@deco.Virtual` or `@deco.Encrypted` property a child declares: naming one type-checks and renders nothing, so document it on a child-specific `@OpenAPI(ChildModel, ...)` instead (see [virtual and encrypted attributes don't filter up to the base class](/docs/models/sti#virtual-and-encrypted-attributes-dont-filter-up-to-the-base-class)).
+
+A `json`/`jsonb` column in `params` renders the shape its model declares with [`@deco.JSON`](/docs/models/decorators/json), and `extractParams` answers a value that doesn't match it with a `400`. Without the decorator the column renders as a bare object, so the documented request accepts any object. Declare the shape on the model, not in `requestBody`.
 
 ### requestBody.for
 

@@ -1,6 +1,6 @@
 ---
 sidebar_position: 1
-ai_summary: 'Model generation via CLI: g:model (model without API), g:resource (model with API endpoint), g:sti-child (STI child model). Supports enum types, enum arrays, snake_case naming, and various column types.'
+ai_summary: 'Model generation via CLI: g:model (model without API), g:resource (model with API endpoint), g:sti-child (STI child model). Supports enum types, enum arrays, snake_case naming, and various column types. Generators refuse to replace existing files without --overwrite (or --skip-existing for model generators, --overwrite-psychic-only for g:resource); column shorthand adds .unique() to columns ending in email, token or uuid.'
 ---
 
 import RoutesOutput from '@site/src/components/ui/routes-output'
@@ -48,13 +48,13 @@ In preference order:
 
 If a model has a `type` column and different types will have different behavior, validations, serializers, or child-specific columns, prefer STI (`--sti-base-serializer` on the parent resource, then `g:sti-child` for each child) over hand-rolling the distinction. The STI generators handle scaffolding — check constraints, per-type serializers, type-discriminated OpenAPI schemas — that's much easier to get right at generation time than to refactor in later. See the [STI guide](/docs/models/sti).
 
-:::caution
-`g:resource` unconditionally regenerates the model file, unit spec, factory, and serializer for the given model name — it does not check whether those files already exist, and there's no flag to skip them. Running `g:resource` again for a model that already has hand-edited associations, hooks, validations, or serializer fields will silently discard those edits. This mainly comes up when a model already exists (from `g:model` or a prior `g:resource`) and you need to add the missing controller/routes after the fact: make sure your existing work is committed before re-running it, so you can keep only the newly generated controller, controller spec, route entry, and migration.
+:::note Existing files
+The model generators refuse to replace files that already exist. When any of the model, spec, factory or serializer files exists, or the migrations folder already holds the migration the generator would write, `g:model` and `g:sti-child` write nothing, list the existing files, and exit with an error. Pass `--overwrite` to rewrite the model, spec, factory and serializer (an existing migration is kept, never rewritten or duplicated), or `--skip-existing` to keep what exists and write only the missing files. To add a controller and routes to a model that already exists, run `pnpm psy g:resource --overwrite-psychic-only …`.
 :::
 
 ## After the generator runs
 
-1. **Update the migration file as needed** (e.g., add `.unique()` to a column) before running it.
+1. **Edit the generated migration as needed** before running it. Column shorthand adds `.unique()` to a column whose name ends in `email`, `token` or `uuid`; delete it where values repeat (`guest_email` on `bookings`), and where one must stay unique on a soft-deleted table, use a [partial unique index](/docs/models/destroying#natural-key-unique-indexes) instead.
 2. **Run migrations**: `pnpm psy db:migrate`. Under the default test environment this also runs `sync` automatically — don't follow it with a separate `pnpm psy sync` in that case; see the [migrations guide](/docs/migrations/overview) for the development-environment case.
 3. **If it was a resource generator**, update the generated controller spec first, then the corresponding controller. Generated action code starts commented out, so a controller spec will hang if an action returns no response.
 

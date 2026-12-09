@@ -102,7 +102,7 @@ Psychic's automatic conversions return a **bare status with no body**. For param
 | `castParam` fails | 400 | Invalid parameter type/value |
 | `extractParams` fails | 400 | Invalid model attributes |
 | Model validation fails | 400 | `isInvalid` with errors |
-| The database rejects a save | 400 | Not-null, check, overflow or type mismatch (`DataIncompatibleWithDatabaseField`) |
+| The database rejects a value in a save or read query | 400 | Not-null, check, overflow or type mismatch (`DataIncompatibleWithDatabaseField`). A `find`/`findBy` key the column can't hold, outside a transaction, is no match instead. |
 | `findOrFail` / `firstOrFail` no match | 404 | Record not found |
 | `save` / `update` that writes changes to a loaded record | 404 | Row hard-deleted after it was loaded (`CannotSaveMissingDream`) |
 
@@ -115,6 +115,8 @@ const place = Place.new(this.extractParams(Place, ['name', 'style', 'sleeps']))
 if (place.isInvalid) this.badRequest({ errors: place.errors })   // { name: ['presence'], ... }
 await place.save()
 ```
+
+`isInvalid` runs no hooks, while `save()` runs its `BeforeCreate` / `BeforeUpdate` and `BeforeSave` hooks before validating. If a before hook fills in a value a validation requires — a required `BelongsTo` foreign key, say — `isInvalid` reports the record invalid even though `save()` would succeed, so check this way only when no before hook supplies a validated value.
 
 Without the explicit check, an invalid `save()` / `create()` still returns 400, but with no body; the errors are logged only under `NODE_DEBUG=psychic`. Conveying the error shape to the client is an explicit, deliberate act. To document that body in the OpenAPI spec, reshape the shared `BadRequest` response once — see [Customizing default error responses](/docs/openapi/controllers#customizing-default-error-responses).
 
@@ -157,7 +159,7 @@ When an endpoint returns an unexpected 400 (or a spec fails with a 500 thrown by
 
 - **For a 400 on request**, if the failure stops, the problem was in the payload — log `this.params` (`console.dir(this.params, { depth: null })`) and compare it against what the endpoint expects.
 - **For a 500 in a spec from response validation**, disabling validation lets the real response body reach the test so you can inspect what actually came back, instead of an opaque validation error message. If the decorator sets `fastJsonStringify: true`, comment that out too: it serializes through the response schema, coercing the very mismatch you're hunting (`null` renders as `""` or `0`).
-- If the failure persists with validation off, OpenAPI validation wasn't the cause. A persistent 400 is a `castParam`/`extractParams` rejection, a model validation failing on save, or a not-null, check-constraint, overflow or type-mismatch error from the database on save; a persistent 500 is an unhandled error, a unique-constraint violation among them.
+- If the failure persists with validation off, OpenAPI validation wasn't the cause. A persistent 400 is a `castParam`/`extractParams` rejection, a model validation failing on save, or a not-null, check-constraint, overflow or type-mismatch error from the database on a save or read query; a persistent 500 is an unhandled error, a unique-constraint violation among them.
 
 Remove the `validate` line (and restore `fastJsonStringify`) once the problem is identified — leaving it disabled defeats the protection OpenAPI validation provides. `NODE_DEBUG=psychic` also surfaces validation info, but disabling validation is usually more useful because it lets the real response through for direct inspection.
 

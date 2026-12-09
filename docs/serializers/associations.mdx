@@ -164,26 +164,14 @@ This shows up as the API response returning the associated record's `id` instead
 
 There are two ways to fix it, depending on which attribute you actually need:
 
-**When the flattened association's colliding attribute isn't needed**, give it a dedicated flattenable serializer that omits the attribute, and build the normal (non-flattened) serializer from that flattenable one, adding the attribute back:
+**When the parent's attribute should win**, declare it after the `rendersOne` — again, if a serializer this one extends already declared it. The later declaration wins in the payload, and Psychic leaves the association's copy of the key out of the OpenAPI schema:
 
 ```ts
-// GuestSerializer.ts
-export const GuestSummarySerializer = (guest: Guest) =>
-  DreamSerializer(Guest, guest).attribute('id').attribute('name')
-
-export const FlattenableGuestSerializer = (guest: Guest) =>
-  DreamSerializer(Guest, guest).attribute('name').attribute('bio')
-
-export const GuestSerializer = (guest: Guest) => FlattenableGuestSerializer(guest).attribute('id')
-
-// BookingSerializer.ts — flattens guest data without the guest's id
 export const BookingSerializer = (booking: Booking) =>
-  DreamSerializer(Booking, booking)
-    .attribute('id')
-    .rendersOne('guest', { serializer: FlattenableGuestSerializer, flatten: true })
+  BookingSummarySerializer(booking) // declares 'id'
+    .rendersOne('guest', { serializerKey: 'summary', flatten: true }) // the guest's 'id' overwrites it
+    .attribute('id') // the booking's 'id' wins
 ```
-
-This breaks the usual pattern where the default serializer extends the summary serializer, so some attributes may need to be duplicated across the flattenable and non-flattenable variants.
 
 **When the parent's colliding attribute isn't needed**, simply omit it from the parent serializer instead. This is the common case for join models, where the join model's own `id` isn't useful to the consumer and the real identity is the flattened association's `id`:
 
@@ -220,4 +208,15 @@ Associations need to be loaded before serialization. The easiest way is with [`p
 const places = await Place.preloadFor('forGuests').all()
 ```
 
-Prefer `preloadFor` (or [`loadFor`](/docs/models/querying/loadFor) on an existing instance) over a hand-written `preload(...)` chain. Manual preload is fragile — it's easy to miss a nested dependency, which surfaces as a `NonLoadedAssociation` error at serialization time rather than at the query. `preloadFor` also adapts automatically as serializers evolve: add a `rendersMany` to a serializer, and every controller using `preloadFor` picks it up without a code change. A manual preload chain won't. Manual `preload`/`load` is still the right tool outside of serialization — for example, loading associations to support business logic in a service.
+Prefer `preloadFor` (or [`loadFor`](/docs/models/querying/loadFor) on an existing instance) over a hand-written `preload(...)` chain. Manual preload is fragile — it's easy to miss a nested dependency, which surfaces as a `NonLoadedAssociation` error at serialization time rather than at the query. `preloadFor` also adapts automatically as serializers evolve: add a `rendersMany` to a serializer, and every controller using `preloadFor` picks it up without a code change. A manual preload chain won't. Manual `preload`/`load` is still the right tool outside of serialization — for example, loading associations to support business logic in a service — and beside `preloadFor` for an association it can't see (below).
+
+To put a value from an associated record on a serializer, use a [`delegatedAttribute`](./attributes#delegatedattribute) or a flattened `rendersOne` — `preloadFor` discovers both. A value computed from that one record goes in a `customAttribute` on the serializer the flattened `rendersOne` renders. `preloadFor` doesn't look inside `customAttribute` bodies, so a `customAttribute` that reads an association leaves it unloaded, and rendering throws `NonLoadedAssociation`.
+
+For a value the flattened serializer can't carry — one computed across a `HasMany`, like `hasUpcomingBookings` on `Place`, or one that also reads the parent's own columns — keep the `customAttribute` and chain `.preload(...)` after `preloadFor` (or `.load(...)` after `loadFor`). Every query that renders the serializer needs it, with the path from the queried model when the serializer renders nested:
+
+```ts
+await Place.preloadFor('default').preload('bookings').all()
+await Host.preloadFor('default').preload('places', 'bookings').all()
+```
+
+Don't render an association only so `preloadFor` loads it: that changes the response and its OpenAPI schema.

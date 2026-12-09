@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: unit
 pagination_prev: null
-ai_summary: "Unit specs test backend components in isolation (helpers, models, services, controllers). Uses Vitest. Configuration in spec/unit/vite.config.ts. cleanTestDb empties the database before each spec. Supports parallelism: each spec worker claims its own database from a pool sized by parallelTests, so run uspec and fspec one at a time. Covers the factory pattern (including STI and side-effect-hook factories; skipHooks skips before and after hooks), toMatchDreamModels/toMatchDreamModel matchers, typed OpenapiSpecRequest controller specs via the tests spec and the generated authentication helper, background worker testing, AppEnv stubbing, spying on a module export instead of vi.mock-ing a services module, and spec organization conventions."
+ai_summary: "Unit specs test backend components in isolation (helpers, models, services, controllers). Uses Vitest. Configuration in spec/unit/vite.config.ts. cleanTestDb empties the database before each spec. Supports parallelism: each spec worker claims its own database from a pool sized by parallelTests, so run uspec and fspec one at a time. Covers the factory pattern (including STI and side-effect-hook factories; skipHooks skips before and after hooks), toMatchDreamModels (same class and primary key per model, order-insensitive, duplicates count)/toMatchDreamModel matchers, typed OpenapiSpecRequest controller specs via the tests spec and the generated authentication helper, background worker testing, stubbing env values with vi.stubEnv in beforeEach (spec files share one process and run in shuffled order; the setup's afterEach unstubs envs, globals and fake timers), spying on a module export instead of vi.mock-ing an app module (vi.mock belongs in a *.isolated.spec.ts file), and spec organization conventions."
 ---
 
 import PackageManagerTabs from '@site/src/components/ui/package-manager-tabs'
@@ -20,34 +20,53 @@ pnpm build:spec   # type-checks src and spec (correct)
 pnpm build        # type-checks src only (for production builds)
 ```
 
+The spec helpers (`@rvoh/psychic-spec-helpers`, `@rvoh/dream-spec-helpers`) require Vitest 5. The Dream matchers' types come from `/// <reference types="@rvoh/dream-spec-helpers" />` in `spec/global.d.ts`, which new apps generate.
+
 ## Configuration
 
 The configuration for your unit specs is located in `spec/unit/vite.config.ts`. Composing unit specs, one is enabled to test all components of their app. Since this is all done using `vitest` under the hood, this will likely be familiar to you already, with the one caviat that we also provide special unit spec helpers for spec'ing your endpoints. Here is a sample config that could enable one to, for example, integrate with `pollyjs`:
 
 ```js
-// spec/unit/vite.config.ts
+// spec/unit/vite.config.ts (abridged)
 
 import '../../src/conf/loadEnv.js'
 import AppEnv from '../../src/conf/AppEnv.js'
 
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
+
+const ISOLATED_SPECS = '**/*.isolated.spec.?(c|m)[jt]s?(x)'
 
 export default defineConfig({
   test: {
     dir: './spec/unit',
     globals: true,
-    setupFiles: ['luxon-jest-matchers', './spec/unit/setup/hooks.ts'],
+    setupFiles: ['luxon-jest-matchers', './spec/unit/setup/hooks.js'],
     fileParallelism: true,
     maxConcurrency: AppEnv.integer('DREAM_PARALLEL_TESTS', { optional: true }) || 1,
     maxWorkers: AppEnv.integer('DREAM_PARALLEL_TESTS', { optional: true }) || 1,
-    minWorkers: 1,
-    mockReset: true,
     watch: false,
+    mockReset: true,
+    clearMocks: true,
+    restoreMocks: true,
+    // spec files run in a new order each time; repeat a run's order with --sequence.seed=<seed>
+    sequence: { shuffle: { files: true } },
 
-    globalSetup: './spec/unit/setup/globalSetup.ts',
+    globalSetup: './spec/unit/setup/globalSetup.js',
+
+    projects: [
+      {
+        extends: true,
+        // spec files share one process instead of starting one each
+        test: { name: 'unit', isolate: false, exclude: [...configDefaults.exclude, ISOLATED_SPECS] },
+      },
+      // a spec file that calls vi.mock, vi.doMock or vi.resetModules gets a process of its own
+      { extends: true, test: { name: 'unit-isolated', isolate: true, include: [ISOLATED_SPECS] } },
+    ],
   },
 })
 ```
+
+**Spec files share one process and run in shuffled order**, so process-wide state a spec leaves behind fails whichever file runs next. Stub env values and globals, spy, and turn on fake timers only in `beforeEach` or the example itself, never in `beforeAll` or at a file's top level; the setup file's `afterEach` (below) undoes them after every example. Leave other process-wide state, such as module-level variables or a direct `process.env` write, alone, or put it back yourself. A spec file that calls `vi.mock`, `vi.doMock` or `vi.resetModules` is named `*.isolated.spec.ts` and runs in a process of its own; the generated lint config forbids those calls in every other spec file.
 
 ## General specs
 
@@ -65,9 +84,16 @@ beforeAll(async () => {
 beforeEach(async () => {
   await cleanTestDb(DreamApp)
 })
+
+// undo vi.stubGlobal, vi.stubEnv and fake timers after every example
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
+})
 ```
 
-`cleanTestDb` (from `@rvoh/dream-spec-helpers`) checks which tables hold rows and clears only those, so a spec that wrote nothing costs almost nothing to clean up after.
+`cleanTestDb` (from `@rvoh/dream-spec-helpers`) checks which tables hold rows and clears only those, so a spec that wrote nothing costs almost nothing to clean up after. It locks the tables against writes while it cleans, so a write still in progress from the previous spec finishes first. It waits at most 5 seconds, then throws an error naming the table and the blocking connection — typically a transaction a spec opened and never committed or rolled back.
 
 ### `context` is not a Vitest global
 
@@ -97,7 +123,6 @@ export default defineConfig({
     fileParallelism: false,
     maxConcurrency: 1,
     maxWorkers: 1,
-    minWorkers: 1,
     ...
   },
 })
@@ -378,7 +403,7 @@ Alongside standard vitest matchers, Psychic's spec helpers add matchers for Drea
 
 ```ts
 // Dream model matching
-expect(result).toMatchDreamModels([bedroom, kitchen])  // Set membership by ID, order-insensitive
+expect(result).toMatchDreamModels([bedroom, kitchen])  // Same class + primary key per model, order-insensitive
 expect(result).toMatchDreamModel(bedroom)               // Single model
 
 // Standard vitest matchers
@@ -387,7 +412,7 @@ expect(body.results).toHaveLength(1)
 expect(place.name).toEqual('Expected Name')
 ```
 
-`toMatchDreamModels` compares the two arrays as **sets**: it sorts both the received and the expected list by each model's comparison key before matching, so the assertion passes regardless of the order the query returned rows in. That's exactly what you want for a query whose order you don't control — `expect(rooms).toMatchDreamModels([bedroom, kitchen])` holds whether the rows come back `[bedroom, kitchen]` or `[kitchen, bedroom]`.
+`toMatchDreamModels` sorts both the received and the expected list by each model's comparison key, then requires every pair to have the same class and primary key, so the assertion passes regardless of the order the query returned rows in. That's exactly what you want for a query whose order you don't control — `expect(rooms).toMatchDreamModels([bedroom, kitchen])` holds whether the rows come back `[bedroom, kitchen]` or `[kitchen, bedroom]`. Duplicates count: `[bedroom, bedroom]` does not match `[bedroom, kitchen]`.
 
 :::caution Don't assert order a query doesn't guarantee
 A Dream query without an explicit `order` — `.all()`, an unordered `associationQuery(...).all()`, a `pluck` — carries no SQL `ORDER BY`, so Postgres may return rows in any order. Reaching for an order-sensitive assertion (`toEqual`, indexing `results[0]`, `.map(r => r.id)` against a fixed list) on such a query is a latent flake — the row sequence you happen to observe today is not a guarantee. When order is part of what you're testing, make it explicit in the query (`.order({ name: 'asc' })`, an association `order` option) or sort the results before asserting, and only then assert the sequence.
@@ -554,6 +579,8 @@ export async function session(user: Dream) {
 - path params (keys matching the `{id}` placeholders), the request body (`RequestBody<'post', '/v1/host/places'>`), and query params (`RequestQuery<...>`) are typed to what the endpoint accepts;
 - the response `body` is typed to what the endpoint returns for the status you assert.
 
+`data` is optional in the request type, but an endpoint whose OpenAPI `requestBody` is `required` (Psychic marks a body required when its schema rejects `{}`) needs it. Leaving it out sends no body: with request-body validation on for the endpoint, the app answers 400; with it off (the default), the action receives no body. The helpers don't enforce it.
+
 `RequestBody` / `RequestQuery` are exposed from the generated `spec/unit/helpers/authentication.ts`. Pass the URI as a literal with `{placeholder}` params, not an interpolated string, so it can index the spec.
 
 This keeps the spec and the API contract from drifting apart silently: change an endpoint's params or response shape, run `pnpm psy sync`, and a spec that sends a value the endpoint doesn't accept, asserts a status it no longer declares, or reads a field it no longer returns stops compiling under `pnpm build:spec`. For example, an out-of-enum value fails the type check:
@@ -690,28 +717,21 @@ Two practical consequences:
 6. **Test authorization** — verify users can only access their own resources.
 7. **Test soft deletes by testing behavior** — verify the record is hidden from a normal query and still present under `removeDefaultScope('dream:SoftDelete')`.
 8. **Use Polly** (`setupPolly`) for recording and replaying external API calls rather than stubbing.
-9. **Stub the environment through `AppEnv`, not `vi.stubEnv`** — app config is read through `AppEnv`, whose setters are name-typed to the app's union and restored explicitly, where `vi.stubEnv` is untyped and, in the generated app's default configuration, never restored.
+9. **Stub environment values with `vi.stubEnv` in `beforeEach` or the example** — app code still reads config through `AppEnv`; see [stubbing environment values in specs](#stubbing-environment-values-in-specs).
 
 ### Stubbing environment values in specs
 
-`AppEnv.string` / `.integer` / `.boolean` are single methods discriminated by their argument, so `vi.spyOn(AppEnv, 'string')` returns the stubbed value for **every** variable read anywhere under test — the spec passes, then breaks an unrelated one once a second `AppEnv` read appears downstream. Use Dream's typed setter for a named variable instead, and capture and restore the original value yourself:
+`AppEnv.string` / `.integer` / `.boolean` are single methods discriminated by their argument, so `vi.spyOn(AppEnv, 'string')` returns the stubbed value for **every** variable read anywhere under test — the spec passes, then breaks an unrelated one once a second `AppEnv` read appears downstream. Stub the one variable instead; `AppEnv` reads `process.env` on every call, so it sees the stub:
 
 ```ts
-let originalMapsApiKey: string | undefined
-
 beforeEach(() => {
-  originalMapsApiKey = AppEnv.string('BEARBNB_MAPS_API_KEY', { optional: true })
-  AppEnv.setString('BEARBNB_MAPS_API_KEY', 'test-maps-key')
-})
-
-afterEach(() => {
-  AppEnv.setString('BEARBNB_MAPS_API_KEY', originalMapsApiKey)
+  vi.stubEnv('BEARBNB_MAPS_API_KEY', 'test-maps-key')
 })
 ```
 
-The setter writes `process.env`, which nothing restores automatically — the generated app's vite configs set `restoreMocks: true` but not `unstubEnvs` — so the `afterEach` is required. A spy is restored for you.
+The generated `spec/unit/setup/hooks.ts` and `spec/features/setup/hooks.ts` end with `afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers() })`, so the stub ends with the example. If your app's setup files lack that `afterEach`, add it. Set env values only with `vi.stubEnv`: nothing undoes a direct `process.env` write, `AppEnv.setString` included, so it leaks into later spec files.
 
-The derived getters (`AppEnv.isTest`, `.nodeEnv`, `.serviceRole`) have no setter, so spy on those instead: `vi.spyOn(AppEnv, 'isTest', 'get').mockReturnValue(false)`.
+`AppEnv.isTest`, `.nodeEnv` and the other environment getters read `NODE_ENV`, which Dream itself also reads, so spy on the getter rather than stubbing `NODE_ENV`: `vi.spyOn(AppEnv, 'isTest', 'get').mockReturnValue(false)`.
 
 ### Replacing a function a module exports
 
@@ -725,7 +745,7 @@ vi.spyOn(feesModule, 'cleaningFee').mockReturnValue(0)
 
 Code that imports `{ cleaningFee }` gets the spy. For a default export, spy on `'default'`.
 
-Don't `vi.mock` a services module. Booting a spec runs `psy.load('services', …)`, which reads each services file's default export, so a mock factory without one fails the whole spec file with `No "default" export is defined on the … mock`.
+Don't `vi.mock` an app module. The unit and feature setup files statically import `initializePsychicApp`, which loads `conf/routes.ts`, every controller a route names as an argument (`r.get('/places', PlacesController, 'show')`), and everything those import before the spec's mock registers. The mock is silently inert in that code, even though the spec's own import sees it. A mock factory without a `default` export fails the whole spec file instead, because boot reads every model, controller and service through its default export: `No "default" export is defined on the … mock`.
 
 ## Spec organization
 

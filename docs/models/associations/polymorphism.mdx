@@ -389,6 +389,8 @@ When joining tables in a single SQL query, Dream will not attempt to join one ta
 
 `preload` and `load` are specially designed to work on any polymorphic association in any direction. **`preload` and `load` are always safe.**
 
+Conditions passed to `preload` or `load` on a polymorphic `BelongsTo` (`Rating.preload('rateable', { and: { userId } })`) are applied to each target class's query, so a target row that doesn't satisfy them is left unloaded. Because the same conditions run against every target table, they must name columns that exist on all of them.
+
 This means that the following is always safe:
 
 ```ts

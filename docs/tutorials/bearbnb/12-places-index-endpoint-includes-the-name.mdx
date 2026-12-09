@@ -11,13 +11,15 @@ id: bearbnb-12-places-index-endpoint-includes-the-name
 Places index endpoint includes the name
 
 ```console
+# after adding the expectation to the spec and moving `name`
+# into the summary serializer
 pnpm psy sync --help
 pnpm psy sync # to update the OpenAPI spec after updating the serializer
 pnpm uspec spec/unit/controllers/V1/Host/PlacesController.spec.ts
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes

@@ -16,7 +16,7 @@ pnpm psy g:model --no-serializer HostPlace Host:belongs_to Place:belongs_to
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -82,11 +82,11 @@ index 0000000..fe2be02
 +  public place: Place
 +  public placeId: DreamColumn<HostPlace, 'placeId'>
 +}
-diff --git a/api/src/db/migrations/1793240550545-create-host-place.ts b/api/src/db/migrations/1793240550545-create-host-place.ts
+diff --git a/api/src/db/migrations/1796784439448-create-host-place.ts b/api/src/db/migrations/1796784439448-create-host-place.ts
 new file mode 100644
 index 0000000..9f6d144
 --- /dev/null
-+++ b/api/src/db/migrations/1793240550545-create-host-place.ts
++++ b/api/src/db/migrations/1796784439448-create-host-place.ts
 @@ -0,0 +1,35 @@
 +import { Kysely, sql } from 'kysely'
 +

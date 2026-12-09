@@ -1,0 +1,72 @@
+---
+ai_summary: "The @deco.JSON decorator declares a json, jsonb, json[] or jsonb[] column's OpenAPI shape once, on the model. Every save checks the value against it (the declaredShape validation), serializers render it from a plain .attribute, Psychic's model-derived request bodies render it, extractParams answers a mismatch with a 400, and sync types the column from it. The shape describes the non-null value (nullability comes from the column), may not admit a string or contain a reference, and belongs on the STI base. Keys inside json values read back as stored, not camelCased."
+---
+# @deco.JSON
+
+A `json` or `jsonb` column has no shape Dream can read from the database. The `@deco.JSON` decorator declares that shape once, on the model, and everything that reads the column uses it:
+
+- every save checks the value against it
+- serializers render the column from a plain `.attribute(name)`
+- Psychic's model-derived request bodies render it, and `extractParams` answers a request value that doesn't match it with a 400
+- `pnpm psy sync` types the column from it, so `DreamColumn<Booking, 'paymentWebhookPayload'>`, `new`, `create`, `update` and `where` all carry the shape
+
+```ts
+// app/models/Booking.ts
+export default class Booking extends ApplicationModel {
+  // Stores the payment provider's webhook payload verbatim. The shape names
+  // only the keys the app reads and pins nothing else. Keys inside the value
+  // read back as stored (only the column name camelizes), so spell them as
+  // the provider sends them.
+  @deco.JSON({ type: 'object', properties: { charge_id: 'string', status: 'string' } })
+  public paymentWebhookPayload: DreamColumn<Booking, 'paymentWebhookPayload'>
+}
+```
+
+```ts
+// app/serializers/BookingSerializer.ts
+export const BookingSerializer = (booking: Booking) =>
+  DreamSerializer(Booking, booking)
+    .attribute('id')
+    .attribute('paymentWebhookPayload') // the shape comes from the model
+```
+
+Run `pnpm psy sync` after adding or removing `@deco.JSON`, or changing its shape, so the generated types follow it.
+
+## What the shape describes
+
+The shape describes the column's **non-null** value. Whether the column may be null comes from the column itself: a nullable column renders as the shape or `null` and accepts `null`, and a non-null column rejects it. So the shape doesn't include `null`. On a `json[]` or `jsonb[]` column, the shape describes each element of the array, and may include `null` for an element that may be null.
+
+The shape accepts the same OpenAPI shorthand as [`@deco.Virtual`](./virtual) and serializers, at any depth. An object takes keys it doesn't declare unless the shape says `additionalProperties: false`, so a shape can name only the keys your code reads. Every save checks the shape, though, so a `required` key or an `enum` pins the stored value: a payload missing a `required` key, or carrying a value outside an `enum`, can't be saved. For data you store verbatim from a third party, leave out `required` and `enum`, as the example above does.
+
+The shape may not admit a string, at the top level or through an `anyOf`/`oneOf` branch. Dream stores a string given for a json value as already-encoded JSON text, so a string can't be saved and read back as that string. Declare an object, array, number, integer or boolean shape, or wrap the string in an object: `{ type: 'object', properties: { id: 'uuid' } }`. To store a list of strings in a `json` or `jsonb` column, declare it with the array shorthand, as in `'uuid[]'`.
+
+The shape also may not contain a reference (`$serializer`, `$serializable`, `$schema` or `$ref`). To render a json column through a reference, leave the column undecorated and declare the shape in the serializer's `.attribute(name, { openapi })` and the request body's `combining`.
+
+## Every save checks the value
+
+`@deco.JSON` registers a `declaredShape` validation. `save`, `create`, `update` and `isValid` run it with the model's other validations, on every save, whether or not the column changed and whoever writes it: a request, the console, a job, a seed or a factory. The value is checked as stored, with no coercion. A value that doesn't match fails the save with a `ValidationError` whose `errors` name the column:
+
+```ts
+await booking.update({ paymentWebhookPayload: { status: 42 } })
+// ValidationError: { paymentWebhookPayload: ['declaredShape'] }
+```
+
+Because the check runs on every save, a record loaded with a value that no longer matches the shape fails even a save that changes only its other columns. A column left unset on a new record isn't checked, so its database default applies. A query-level `update` with `skipHooks: true` runs no validations, so it doesn't check the shape either.
+
+## Params and OpenAPI
+
+A `@deco.JSON` column named in an `@OpenAPI` request body's `params` renders the declared shape, so request validation and the generated client types know it. `extractParams` and `paramsFor` answer a value that doesn't match it with a 400, whether or not request validation is on. A matching value is returned exactly as submitted: undeclared keys pass (unless the shape says `additionalProperties: false`), and no `default` is filled in. See [params](/docs/controllers/params) and [OpenAPI controllers](/docs/openapi/controllers).
+
+Without `@deco.JSON`, a json column renders as a bare `{ type: 'object' }`, so the spec accepts any object, and every serializer attribute rendering it has to spell out a shape. Declare the shape on the model rather than in the request body or the serializer.
+
+## Keys inside json values read back as stored
+
+Dream camelizes column names into attribute names, but leaves the keys inside a json value alone: a stored `{ "hot_tub": true }` reads back, and serializes, as `{ hot_tub: true }`. That holds for a model load, `pluck`, `toKysely` and raw `sql`. To camelize the keys inside json values on read instead, set `camelizeNestedJsonKeys` in `conf/dream.ts` (see [Dream configuration](/docs/config/dream#camelizenestedjsonkeys)).
+
+## STI
+
+Declare `@deco.JSON` on the STI base. The column lives on the table the base and every child share, so it has one shape, which the base and every child use. Declaring `@deco.JSON` on an STI child throws when the child class is defined.
+
+## When to use a json column at all
+
+`@deco.JSON` gives a json column a shape, not query ergonomics or relational integrity. Data with repeated keys that have their own lifecycle usually wants its own table. See [JSON columns](/docs/migrations/overview#json) in the migrations guide.

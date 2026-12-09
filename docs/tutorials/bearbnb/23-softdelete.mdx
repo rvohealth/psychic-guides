@@ -10,29 +10,34 @@ id: bearbnb-23-softdelete
 ``````
 SoftDelete
 
+SoftDelete works with `deletedAt` and `@SoftDelete()`, which current
+generators include by default, so there is no code to add here: these
+specs show the behavior we already have.
+
 ```console
 pnpm psy sync
 pnpm uspec spec/unit/models/Place.spec.ts
 pnpm uspec
 ```
 
-SoftDelete works with `deletedAt`, which current generators include by default. If adding after the fact, generate a migration with an optional `deletedAt` datetime:
+If adding SoftDelete after the fact, generate a migration with an
+optional `deletedAt` datetime:
 
 ```console
 pnpm psy g:migration add-deleted-at-to-rooms deleted_at:datetime:optional
 ```
 
-To cascade deletion (regular or soft), add `dependent: 'destroy'` to the relevant association declarations.
+To cascade deletion (regular or soft), add `dependent: 'destroy'` to the
+relevant association declarations.
 
-A soft-deleted row stays in its table, so a plain unique constraint on a natural key would keep reserving it. The unique constraints on `users.email`, `guests.user_id` and `hosts.user_id` are replaced with unique indexes that only constrain live rows (`WHERE deleted_at IS NULL`), so, for example, a new User can reuse the email address of a destroyed User:
-
-```console
-pnpm psy g:migration make-natural-key-unique-indexes-partial
-pnpm psy db:migrate
-```
+A soft-deleted row stays in its table, so a plain unique constraint on a
+natural key would keep reserving it. That's why the unique indexes on
+`users.email`, `guests.user_id`, `hosts.user_id` and on `localized_texts`
+only constrain live rows (`WHERE deleted_at IS NULL`), so, for example,
+a new User can reuse the email address of a destroyed User.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -99,15 +104,38 @@ index 41fa65d..d047aa1 100644
 +  })
  })
 diff --git a/api/spec/unit/models/User.spec.ts b/api/spec/unit/models/User.spec.ts
-index d3421d3..0e07941 100644
+index d3421d3..3716226 100644
 --- a/api/spec/unit/models/User.spec.ts
 +++ b/api/spec/unit/models/User.spec.ts
-@@ -11,4 +11,15 @@ describe('User', () => {
+@@ -1,4 +1,6 @@
+ import Guest from '#models/Guest.js'
++import Host from '#models/Host.js'
++import createHost from '#spec/factories/HostFactory.js'
+ import createUser from '#spec/factories/UserFactory.js'
+ 
+ describe('User', () => {
+@@ -11,4 +13,31 @@ describe('User', () => {
        expect(guest instanceof Guest).toBe(true)
      })
    })
 +
 +  context('upon destruction', () => {
++    it('soft-deletes the associated Guest and Host', async () => {
++      const user = await createUser()
++      const guest = await user.associationQuery('guest').firstOrFail()
++      const host = await createHost({ user })
++
++      await user.destroy()
++
++      const guestQuery = Guest.where({ id: guest.id })
++      expect(await guestQuery.exists()).toBe(false)
++      expect(await guestQuery.removeDefaultScope('dream:SoftDelete').exists()).toBe(true)
++
++      const hostQuery = Host.where({ id: host.id })
++      expect(await hostQuery.exists()).toBe(false)
++      expect(await hostQuery.removeDefaultScope('dream:SoftDelete').exists()).toBe(true)
++    })
++
 +    it('frees the email address for a new User', async () => {
 +      const user = await createUser({ email: 'baloo@example.com' })
 +      await user.destroy()
@@ -118,48 +146,4 @@ index d3421d3..0e07941 100644
 +    })
 +  })
  })
-diff --git a/api/src/db/migrations/1793240977579-make-natural-key-unique-indexes-partial.ts b/api/src/db/migrations/1793240977579-make-natural-key-unique-indexes-partial.ts
-new file mode 100644
-index 0000000..9396462
---- /dev/null
-+++ b/api/src/db/migrations/1793240977579-make-natural-key-unique-indexes-partial.ts
-@@ -0,0 +1,38 @@
-+import { DreamMigrationHelpers } from '@rvoh/dream/db'
-+import { Kysely, sql, type SqlBool } from 'kysely'
-+
-+// Users, Guests and Hosts are soft-deleted, which leaves their rows in the table.
-+// A plain unique constraint would keep reserving a soft-deleted row's email or
-+// user, so each is replaced by a unique index that only constrains live rows.
-+const NATURAL_KEYS = [
-+  { table: 'users', column: 'email', constraint: 'users_email_key', index: 'users_email_unique' },
-+  { table: 'guests', column: 'user_id', constraint: 'guests_user_id_key', index: 'guests_user_id_unique' },
-+  { table: 'hosts', column: 'user_id', constraint: 'hosts_user_id_key', index: 'hosts_user_id_unique' },
-+] as const
-+
-+// eslint-disable-next-line @typescript-eslint/no-explicit-any
-+export async function up(db: Kysely<any>): Promise<void> {
-+  for (const { table, column, constraint, index } of NATURAL_KEYS) {
-+    await DreamMigrationHelpers.dropConstraint(db, constraint, { table })
-+
-+    await db.schema
-+      .createIndex(index)
-+      .on(table)
-+      .column(column)
-+      .unique()
-+      .where(sql<SqlBool>`deleted_at IS NULL`)
-+      .execute()
-+  }
-+}
-+
-+// eslint-disable-next-line @typescript-eslint/no-explicit-any
-+export async function down(db: Kysely<any>): Promise<void> {
-+  for (const { table, column, constraint, index } of NATURAL_KEYS) {
-+    await db.schema.dropIndex(index).execute()
-+
-+    await db.schema
-+      .alterTable(table)
-+      .addUniqueConstraint(constraint, [column])
-+      .execute()
-+  }
-+}
 ``````

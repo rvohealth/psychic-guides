@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: resource
-ai_summary: "The generate:resource command creates a complete resource with model, migration, serializer, controller, and specs. Supports nested paths, column types (uuid, citext, encrypted, string, text, date, datetime, time, timetz, integer, decimal, enum, belongs_to), optional columns, and options like --only, --singular, --owning-model, --table-name, --model-name, and --sti-base-serializer."
+ai_summary: "The generate:resource command creates a complete resource with model, migration, serializer, controller, and specs. Supports nested paths, column types (uuid, citext, encrypted, string, text, date, datetime, time, timetz, integer, decimal, enum, belongs_to), optional columns, and options like --only, --singular, --owning-model, --table-name, --model-name, --sti-base-serializer, and --overwrite / --overwrite-psychic-only (it refuses to replace existing files without one; --overwrite-psychic-only adds a controller to an existing model)."
 ---
 
 import PackageManagerTabs from '@site/src/components/ui/package-manager-tabs'
@@ -20,7 +20,7 @@ See the [resource generator documentation](/docs/controllers/generating) for det
 
 ### Arguments
 
-- `<path>`: URL path from root domain. Specify nesting resource with `{}`, e.g. `tickets/{}/comments`.
+- `<path>`: URL path from root domain, plural unless `--singular`. Specify nesting resource with `{}`, e.g. `tickets/{}/comments`.
 - `<modelName>`: The name of the model to create, e.g. `Post` or `Settings/CommunicationPreferences`.
 - `[columnsWithTypes...]`: Space separated snake-case (except for belongs_to model name) properties like this:
   `title:citext subtitle:string body_markdown:text style:enum:post_styles:formal,informal User:belongs_to`
@@ -32,7 +32,7 @@ See the [resource generator documentation](/docs/controllers/generating) for det
 
   - `uuid`, `uuid[]`: a column optimized for storing UUIDs
   - `citext`, `citext[]`: case insensitive text (indexes and queries are automatically case insensitive)
-  - `encrypted`: encrypted text (used in conjunction with the `@deco.Encrypted` decorator)
+  - `encrypted`: encrypted text (used in conjunction with the `@deco.Encrypted` decorator). For `ssn:encrypted`, the migration adds an `encrypted_ssn` column and the model declares `@deco.Encrypted() public ssn: DreamColumn<User, 'ssn'>`
   - `string`, `string[]`: varchar; allowed length defaults to 255, but may be customized, e.g.: `subtitle:string:128` or `subtitle:string:128:optional`
   - `text`, `text[]`
   - `date`, `date[]`
@@ -62,11 +62,15 @@ See the [resource generator documentation](/docs/controllers/generating) for det
 The generator includes `id`, `created_at`, `updated_at`, `deleted_at`, and `@SoftDelete()` by default. Use `--no-soft-delete` only when hard deletion is an intentional part of the model design.
 
 :::caution
-Nested resources — any `<path>` containing a `{}` parent-id placeholder — **must** pass `--owning-model` set to the fully-qualified parent model name (e.g. `--owning-model=Place` for `v1/host/places/{}/rooms`). This makes the generated controller scope every query and write through `associationQuery`/`createAssociation` on the owning model, and scaffolds the parent correctly throughout, including the generated controller spec. Omitting it produces a controller that doesn't scope to the parent, and a spec that references a parent it never declares (`placeId: place.id` with no `place`). On `admin` paths, which drop owner scoping, `--owning-model` is also how you reintroduce it.
+Nested resources — any `<path>` containing a `{}` parent-id placeholder — **must** pass `--owning-model` set to the fully-qualified parent model name (e.g. `--owning-model=Place` for `v1/host/places/{}/rooms`). Without it, the generated controller scopes through the signed-in user instead of `this.currentPlace`. You write the `currentPlace` loader in the nested `BaseController` yourself (see the [nested resource base controller pattern](/docs/controllers/overview#nested-resource-base-controller-pattern)). The generated spec builds the parent from the signed-in user (`createPlace({ user })`); when the parent belongs to something else (a `Place` belongs to a `Host`), rebuild that setup through the real factories. On `admin` paths, which drop owner scoping, `--owning-model` is also how you reintroduce it.
+
+When the parent isn't routed yet, the generator adds it as `r.resources('places', { only: [] }, r => { ... })`, which routes none of the parent's own actions, and prints a notice naming it. Generating the parent's controller later (with `--overwrite-psychic-only` when its model already exists) replaces the `{ only: [] }` with the actions it generated, keeping the nested routes.
 :::
 
-:::caution
-`g:resource` unconditionally regenerates the model file, unit spec, factory, and serializer for the given model name — it does not check whether those files already exist, and there is no flag to skip them (`--only` controls which controller actions are scaffolded, not which files are written). Running `g:resource` for a model name that already has hand-edited associations, hooks, validations, or serializer fields will silently discard those edits. To add a controller and routes to a model that already exists, commit your work first, so you can discard the regenerated model, spec, factory, and serializer, keep only the new controller, controller spec, and route entry, and delete the generated `create-…` migration (the table already exists).
+:::note Existing files
+`g:resource` refuses to replace files that already exist. When the controller or controller spec exists with different content, or any of the model's files or its create migration exists, it writes nothing, lists the existing files, and exits with an error naming the flag to re-run with.
+
+To add a controller and its routes to a model that already exists, run `g:resource --overwrite-psychic-only …`: it writes the controller, controller spec and routes, keeps the model, model spec, factory and serializer that exist, and writes no create migration.
 :::
 
 ### Options
@@ -84,11 +88,13 @@ Nested resources — any `<path>` containing a `{}` parent-id placeholder — **
 - `--connection-name <connectionName>`: The name of the db connection you would like to use for your model. Defaults to "default" (default: "default").
 - `--table-name <tableName>`: Explicit table name to use instead of the auto-generated one, for when model namespaces produce long or awkward table names (e.g. `--table-name=notif_prefs`).
 - `--model-name <modelName>`: Explicit model class name to use instead of the auto-generated one (e.g. `--model-name=Kitchen` for `Room/Kitchen`).
+- `--overwrite`: Replace the controller and controller spec when they exist with different content, and also the model, model spec, factory and serializer files. An existing create migration is kept, never rewritten or duplicated, since it may already have run.
+- `--overwrite-psychic-only`: Replace the controller and controller spec, keep the model, model spec, factory, serializer and migration files that exist, and write only the missing ones. No create migration is written when the model file exists. The admin and internal serializers live in the model's serializer file, so a kept serializer file gains none; add them by hand when generating an `admin/` or `internal/` resource this way. Cannot be combined with `--overwrite`.
 - `-h, --help`: Display help for command.
 
 ## After generating
 
 Once the resource is generated:
 
-1. Update the migration file as needed (e.g., add `unique()` to a column), then run `pnpm psy db:migrate`.
+1. Edit the generated migration as needed, then run `pnpm psy db:migrate`. Column shorthand adds `.unique()` to a column whose name ends in `email`, `token` or `uuid`; delete it where values repeat (`guest_email` on `bookings`), and where one must stay unique on a soft-deleted table, use a [partial unique index](/docs/models/destroying#natural-key-unique-indexes) instead.
 2. Update the generated controller spec first, then the corresponding generated controller. Generated action bodies start commented out, and an action that sends no response returns 404 — so a generated spec that expects success fails with 404 until its action is filled in.

@@ -12,10 +12,14 @@ User HasOne Host
 
 Users do _not_ automatically get a Host (special onboarding process for
 becoming a host).
-Each User can have at most one Host (unique index on user_id foreign key).
+Each User can have at most one Host (partial unique index on the user_id
+foreign key, so only live Hosts count).
+Destroying a User destroys its Host, since a Host requires a User.
 Sync association types.
 
 ```console
+# after adding the association and adding the unique index to the
+# (not yet run) Host migration
 pnpm psy db:migrate
 pnpm uspec spec/unit/models
 ```
@@ -29,14 +33,14 @@ pnpm psy sync
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
 
 ``````
 diff --git a/api/src/app/models/User.ts b/api/src/app/models/User.ts
-index 0dcf2ed..4bbc688 100644
+index ebd5a89..3260666 100644
 --- a/api/src/app/models/User.ts
 +++ b/api/src/app/models/User.ts
 @@ -2,6 +2,7 @@ import { Decorators, Dream, DreamTransaction, SoftDelete } from '@rvoh/dream'
@@ -49,25 +53,38 @@ index 0dcf2ed..4bbc688 100644
  
 @@ -27,4 +28,7 @@ export default class User extends ApplicationModel {
  
-   @deco.HasOne('Guest')
+   @deco.HasOne('Guest', { dependent: 'destroy' })
    public guest: Guest
 +
-+  @deco.HasOne('Host')
++  @deco.HasOne('Host', { dependent: 'destroy' })
 +  public host: Host
  }
-diff --git a/api/src/db/migrations/1793240494247-create-host.ts b/api/src/db/migrations/1793240494247-create-host.ts
-index 3160a91..d410f1a 100644
---- a/api/src/db/migrations/1793240494247-create-host.ts
-+++ b/api/src/db/migrations/1793240494247-create-host.ts
-@@ -9,7 +9,7 @@ export async function up(db: Kysely<any>): Promise<void> {
-         .primaryKey()
-         .defaultTo(sql`uuidv7()`),
-     )
--    .addColumn('user_id', 'uuid', col => col.references('users.id').onDelete('restrict').notNull())
-+    .addColumn('user_id', 'uuid', col => col.references('users.id').onDelete('restrict').notNull().unique())
-     .addColumn('created_at', 'timestamp', col => col.notNull())
-     .addColumn('updated_at', 'timestamp', col => col.notNull())
-     .addColumn('deleted_at', 'timestamp')
+diff --git a/api/src/db/migrations/1796784412568-create-host.ts b/api/src/db/migrations/1796784412568-create-host.ts
+index 3160a91..dc0e1b7 100644
+--- a/api/src/db/migrations/1796784412568-create-host.ts
++++ b/api/src/db/migrations/1796784412568-create-host.ts
+@@ -1,4 +1,4 @@
+-import { Kysely, sql } from 'kysely'
++import { Kysely, sql, type SqlBool } from 'kysely'
+ 
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ export async function up(db: Kysely<any>): Promise<void> {
+@@ -20,6 +20,15 @@ export async function up(db: Kysely<any>): Promise<void> {
+     .on('hosts')
+     .column('user_id')
+     .execute()
++
++  // at most one live Host per User
++  await db.schema
++    .createIndex('hosts_user_id_unique')
++    .on('hosts')
++    .column('user_id')
++    .unique()
++    .where(sql<SqlBool>`deleted_at IS NULL`)
++    .execute()
+ }
+ 
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
 diff --git a/api/src/types/db.ts b/api/src/types/db.ts
 index 6dde270..167fd4f 100644
 --- a/api/src/types/db.ts
@@ -117,10 +134,10 @@ index 6c9f10f..f241f3d 100644
 +  ],
  } as const
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index b5bb80d..9c8cc4b 100644
+index 7b59d89..c483bbc 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
-@@ -132,6 +132,73 @@ export const schema = {
+@@ -134,6 +134,75 @@ export const schema = {
        },
      },
    },
@@ -179,6 +196,8 @@ index b5bb80d..9c8cc4b 100644
 +      },
 +    },
 +    virtualColumns: [],
++    jsonDecoratedColumns: [],
++    encryptedAttributes: {},
 +    associations: {
 +      user: {
 +        type: 'BelongsTo',
@@ -194,7 +213,7 @@ index b5bb80d..9c8cc4b 100644
    users: {
      serializerKeys: [],
      scopes: {
-@@ -213,6 +280,15 @@ export const schema = {
+@@ -222,6 +291,15 @@ export const schema = {
          requiredAndClauses: null,
          passthroughAndClauses: null,
        },
@@ -210,7 +229,7 @@ index b5bb80d..9c8cc4b 100644
      },
    },
  } as const
-@@ -223,6 +299,7 @@ export const connectionTypeConfig = {
+@@ -232,6 +310,7 @@ export const connectionTypeConfig = {
    globalNames: {
      models: {
        Guest: 'guests',

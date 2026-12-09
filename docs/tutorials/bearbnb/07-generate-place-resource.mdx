@@ -16,7 +16,7 @@ pnpm psy g:resource --owning-model=Host v1/host/places Place name:citext style:e
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -423,11 +423,11 @@ index 2f673de..0a83449 100644
    // Health check for the web server. Orchestrators / load balancers probe this
    // for liveness. It is already excluded from request logging via
    // `ignoredRoutes: ['/health_check']` in conf/app.ts. Uncomment and adjust the
-diff --git a/api/src/db/migrations/1793240523924-create-place.ts b/api/src/db/migrations/1793240523924-create-place.ts
+diff --git a/api/src/db/migrations/1796784430484-create-place.ts b/api/src/db/migrations/1796784430484-create-place.ts
 new file mode 100644
 index 0000000..4270fd8
 --- /dev/null
-+++ b/api/src/db/migrations/1793240523924-create-place.ts
++++ b/api/src/db/migrations/1796784430484-create-place.ts
 @@ -0,0 +1,42 @@
 +import { DreamMigrationHelpers } from '@rvoh/dream/db'
 +import { Kysely, sql } from 'kysely'

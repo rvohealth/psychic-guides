@@ -23,6 +23,8 @@ limit 1
   </pre>
 </RoutesOutput>
 
+A value `findBy` compares for equality (a plain value or `ops.equal`) that its column can't hold, such as `'abc'` for a uuid column, matches no record, so `findBy` returns `null` (and `findOrFailBy` raises `RecordNotFound`). A rejected value anywhere else in a read query, or any rejected value inside a transaction, raises `DataTypeColumnTypeMismatch` or `ColumnOverflow` instead, which Psychic answers with a `400`.
+
 :::tip
 In some cases, [`findOrFailBy`](/docs/models/querying/findOrFailBy) may be more ideal, since it will raise a `RecordNotFound` exception, causing the request to fail with a 404 error automatically.
 :::

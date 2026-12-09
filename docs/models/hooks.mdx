@@ -45,7 +45,7 @@ export default class Post extends ApplicationModel {
 
 ## BeforeSave
 
-`BeforeSave` hooks are run whenever either an existing OR new record is written to the DB, and can be leveraged like so:
+`BeforeSave` hooks are run whenever either an existing OR new record is written to the DB, and can be leveraged like so. Like every before hook, they run on save, before the save's [validations](/docs/models/validations/overview) and the DB write:
 
 ```ts
 export default class Post extends ApplicationModel {

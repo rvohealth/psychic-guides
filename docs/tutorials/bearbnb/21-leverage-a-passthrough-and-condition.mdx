@@ -15,6 +15,7 @@ association for displaying localized
 text to Guests
 
 ```console
+# after writing the failing specs and adding the associations
 pnpm psy sync
 pnpm uspec spec/unit/models/Host.spec.ts
 pnpm uspec spec/unit/models/Place.spec.ts
@@ -23,7 +24,7 @@ pnpm uspec
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -150,12 +151,12 @@ index b8565d9..4a48792 100644
 +  public currentLocalizedText: LocalizedText
  }
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index 188991c..d73f541 100644
+index 4238c10..a592003 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
-@@ -295,6 +295,15 @@ export const schema = {
-     },
-     virtualColumns: [],
+@@ -301,6 +301,15 @@ export const schema = {
+     jsonDecoratedColumns: [],
+     encryptedAttributes: {},
      associations: {
 +      currentLocalizedText: {
 +        type: 'HasOne',
@@ -169,9 +170,9 @@ index 188991c..d73f541 100644
        hostPlaces: {
          type: 'HasMany',
          foreignKey: 'hostId',
-@@ -528,6 +537,15 @@ export const schema = {
-     },
-     virtualColumns: [],
+@@ -538,6 +547,15 @@ export const schema = {
+     jsonDecoratedColumns: [],
+     encryptedAttributes: {},
      associations: {
 +      currentLocalizedText: {
 +        type: 'HasOne',
@@ -185,9 +186,9 @@ index 188991c..d73f541 100644
        hostPlaces: {
          type: 'HasMany',
          foreignKey: 'placeId',
-@@ -678,6 +696,15 @@ export const schema = {
-     },
-     virtualColumns: [],
+@@ -690,6 +708,15 @@ export const schema = {
+     jsonDecoratedColumns: [],
+     encryptedAttributes: {},
      associations: {
 +      currentLocalizedText: {
 +        type: 'HasOne',
@@ -201,7 +202,7 @@ index 188991c..d73f541 100644
        localizedTexts: {
          type: 'HasMany',
          foreignKey: 'localizableId',
-@@ -793,7 +820,7 @@ export const schema = {
+@@ -812,7 +839,7 @@ export const schema = {
  } as const
  
  export const connectionTypeConfig = {

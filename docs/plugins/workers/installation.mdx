@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: installation
-ai_summary: "Install @rvoh/psychic-workers package. Can be selected during app provisioning or installed after. Add conf/initializers/workers.ts configuration file with background settings, named workstreams, and BullMQ options, registered as a psy.plugin()."
+ai_summary: "Install @rvoh/psychic-workers package. Can be selected during app provisioning or installed after. Add conf/initializers/workers.ts configuration file with background settings, named workstreams, and BullMQ options, registered as a psy.plugin(). Peer dependencies bullmq and ioredis (5 or 6; keep web and worker processes on the same bullmq major). Init waits up to 60s for Redis Cluster queue connections to be ready."
 ---
 
 import PackageManagerTabs from '@site/src/components/ui/package-manager-tabs'
@@ -17,6 +17,8 @@ However, if this is not the case for you and you are looking to install workers 
 <PackageManagerTabs
   code={`{{PM}} add @rvoh/psychic-workers`}
 />
+
+`psychic-workers` takes `bullmq` (5 or 6) and `ioredis` (5 or 6) as peer dependencies. Keep every process that enqueues or works jobs, web and worker alike, on the same `bullmq` major, since BullMQ doesn't support 5 and 6 sharing one Redis. ioredis 6 negotiates RESP3 by default; set `protocol: 2` on a connection to keep RESP2, for example behind a proxy that rejects `HELLO`.
 
 2. Add the missing configuration file to `conf/initializers/workers.ts`:
 
@@ -162,6 +164,8 @@ function initializeWorkers(workersApp: PsychicAppWorkers) {
   })
 }
 ```
+
+`PsychicAppWorkers.init` waits for every `Cluster` queue connection to be ready before it resolves, since a `Cluster` built with `enableOfflineQueue: false`, as in production above, would otherwise reject the first job enqueued before it's ready. Every process that initializes workers, the migrate task included, therefore needs to reach the jobs Redis: one that can't fails boot after 60 seconds with `Failed to refresh slots cache.`
 
 3. Nothing further is needed to register the plugin. `conf/app.ts` calls `psy.load('initializers', …)`, which auto-loads every file in `conf/initializers/`, including `workers.ts` above — its default export calls `psy.plugin(...)`, which is what wires `PsychicAppWorkers.init(...)` into app boot. This is the same plugin-registration mechanism used elsewhere in Psychic; no changes to `initializePsychicApp.ts` are required.
 

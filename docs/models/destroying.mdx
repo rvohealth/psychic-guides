@@ -119,9 +119,11 @@ If you add `@SoftDelete()` to a model that also has `@deco.Sortable()`, make the
 
 `undestroy()` sets the position column back to `MAX(position) + 1` within its sortable scope, in the same update that clears `deletedAt` — the record is re-appended to the *end* of its sortable scope, not restored to its original position. If you need the original ordering back, re-position the record explicitly after undestroying.
 
-### Setting `deletedAt` yourself is not a substitute for `destroy()`
+### Soft-delete through `destroy()`
 
-A raw SQL `UPDATE`, a data-repair migration, or `Place.where({ id }).update({ deletedAt: DateTime.now() })` really does soft-delete the row: the `dream:SoftDelete` scope hides it from then on, and a query-level update still runs the model's *update* hooks, so the write reads as though it worked. What it skips is the rest of the destroy lifecycle — no `beforeDestroy`/`afterDestroy`, and no `dependent: 'destroy'` cascade, so dependent rows are left live pointing at a parent nothing returns.
+Soft-delete with `place.destroy()` for one record, or `Place.where({ id: placeIds }).destroy()` for a set. A data repair that soft-deletes rows is a [one-off command](/docs/deployment/server/overview#running-a-one-off-job-in-a-deployed-environment) calling `destroy()`, not a migration, where a model write runs outside the migration's transaction.
+
+Only `destroy()` does a soft delete's own work: the destroy hooks, the `dependent: 'destroy'` cascade, and clearing `@deco.Sortable` positions. Setting `deletedAt` any other way — raw SQL, a query-level `update`, an instance `update({ deletedAt })` with or without `skipHooks` — still hides the row, so it looks like it worked. But dependent rows are left live, pointing at a parent nothing returns. And on a sortable model such as `Room`, the hidden row keeps its position, so a later write that puts a live `Room` in that slot (destroying a lower-positioned one, or creating one at the end) fails at `COMMIT` with a `23505` duplicate-key error.
 
 ## Loading soft deleted models
 
@@ -153,6 +155,12 @@ await place.undestroy()
 ```ts
 await place.undestroy()
 // restores the place AND its rooms and hostPlaces
+```
+
+The cascade restores every soft-deleted `dependent: 'destroy'` record it reaches, not only the ones the parent's `destroy()` removed: a `Room` the host deleted before its `Place` was destroyed comes back with the place. To restore the place alone, pass `cascade: false`:
+
+```ts
+await place.undestroy({ cascade: false })
 ```
 
 Associations can be restored directly with `undestroyAssociation`:

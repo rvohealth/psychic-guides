@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: serializers
-ai_summary: "Serializers automatically infer OpenAPI types from database schema. DreamSerializer reads column types and associations; an explicit `openapi` option (full shape or shorthand string) is required for json/jsonb columns, plain getters and customAttribute, while on other columns and Virtual columns it adds only a description. Supports date/DateTime inference (iso8601 format), enum inference, delegatedAttribute optional vs required:false nullability, rendersOne/rendersMany nullability inference from BelongsTo, ObjectSerializer for non-Dream view models (explicit openapi types required, export nested serializers), and compound response envelopes composed from ObjectSerializer instead of hand-written responses blocks."
+ai_summary: "Serializers automatically infer OpenAPI types from database schema. DreamSerializer reads column types and associations; an explicit `openapi` option (full shape or shorthand string) is required for plain getters, customAttribute, and json/jsonb columns whose model declares no @deco.JSON shape, while on other columns, @deco.JSON columns and Virtual columns it adds only a description. Shorthand strings (string, integer, decimal, date, date-time/datetime, time, timetz, bigint, uuid, json, and array variants) expand to full OpenAPI shapes. Supports date/DateTime inference (iso8601 format), enum inference, delegatedAttribute optional vs required:false nullability, rendersOne/rendersMany nullability inference from BelongsTo, ObjectSerializer for non-Dream view models (explicit openapi types required, export nested serializers), and compound response envelopes composed from ObjectSerializer instead of hand-written responses blocks."
 ---
 
 # OpenAPI - Serializers
@@ -115,12 +115,12 @@ schema: {
 
 ## Custom attribute definitions
 
-Some attributes have no shape to infer: a `json`/`jsonb` column, or a plain getter on the model. For those, declare the OpenAPI type on the `attribute` call via the `openapi` option:
+Some attributes have no shape to infer: a plain getter on the model, or a `json`/`jsonb` column whose model doesn't declare its shape with [`@deco.JSON`](/docs/models/decorators/json). For those, declare the OpenAPI type on the `attribute` call via the `openapi` option:
 
 ```ts
 export const PlaceSerializer = (place: Place) =>
   DreamSerializer(Place, place)
-    // a jsonb column
+    // a jsonb column without @deco.JSON
     .attribute('description', {
       openapi: {
         type: 'object',
@@ -161,7 +161,9 @@ schema: {
 }
 ```
 
-Any other column takes its shape from the column, so on one of those `openapi` adds only a description: `.attribute('style', { openapi: { description: "The place's architectural style" } })`. A `@deco.Virtual()` column takes its shape from the type declared on the decorator, so it is a plain `.attribute('name')` with no `openapi` type.
+Prefer declaring a `json`/`jsonb` column's shape once on the model with `@deco.JSON`: the serializer then renders it with a plain `.attribute('description')`, and request bodies, `extractParams` and saves all check the same shape.
+
+Any other column takes its shape from the column, so on one of those `openapi` adds only a description: `.attribute('style', { openapi: { description: "The place's architectural style" } })`. A `@deco.JSON` column and a `@deco.Virtual(...)` property take their shape from the type declared on the decorator, so each is a plain `.attribute('name')` with no `openapi` type.
 
 Every attribute-defining method — `attribute`, `customAttribute`, `delegatedAttribute` — accepts `openapi` as an option alongside its other options (`as`, `precision`, `default`, `flatten`, and so on), rather than taking the OpenAPI shape as a bare second argument.
 
@@ -184,24 +186,29 @@ as well as conjuncting types, like:
 - oneOf
 - allOf
 
-## Shorthand
+## Shorthand {#openapi-shorthand-types}
 
-Manually typing OpenAPI specs can be _pretty_ annoying after a while, so we have provided some helpful shorthand for those looking to save their wrists a little. For type primitives, rather than typing `{ type: 'string' }`, you can simply type `'string'`. The following shorthand strings are available:
+Manually typing OpenAPI specs can be _pretty_ annoying after a while, so we have provided some helpful shorthand for those looking to save their wrists a little. For type primitives, rather than typing `{ type: 'string' }`, you can simply type `'string'`. The same shorthand works everywhere a shape is declared: a serializer's `openapi` option, an `@OpenAPI` shape, `@deco.Virtual`, `@deco.Encrypted({ openapi })` and `@deco.JSON`, either as a bare string or as an object's `type` (`{ type: 'uuid' }`). The following shorthand strings are available:
 
-- 'string'
-- 'string[]'
-- 'number'
-- 'number[]'
-- 'integer'
-- 'integer[]'
-- 'decimal'
-- 'decimal[]'
-- 'boolean'
-- 'boolean[]'
-- 'date'
-- 'date[]'
-- 'date-time'
-- 'date-time[]'
+| Shorthand | Expands to |
+| --- | --- |
+| `'string'` | `{ type: 'string' }` |
+| `'number'` | `{ type: 'number' }` |
+| `'integer'` | `{ type: 'integer' }` |
+| `'decimal'` | `{ type: 'number', format: 'decimal' }` |
+| `'boolean'` | `{ type: 'boolean' }` |
+| `'date'` | `{ type: 'string', format: 'date' }` |
+| `'date-time'`, `'datetime'` | `{ type: 'string', format: 'date-time' }` |
+| `'time'` | `{ type: 'string', format: 'clock-time' }`, a time of day as `ClockTime` renders it |
+| `'timetz'` | `{ type: 'string', format: 'clock-time-tz' }`, a time of day with an optional offset, as `ClockTimeTz` renders it |
+| `'bigint'` | `{ type: 'string', format: 'bigint' }` |
+| `'uuid'` | `{ type: 'string', format: 'uuid' }` |
+| `'json'` | `{ type: 'object' }` |
+| `'null'` | `{ type: 'null' }` |
+
+Every one of these except `'json'` and `'null'` has an array form (`'string[]'`, `'uuid[]'`, `'time[]'`, …), which expands to `{ type: 'array', items: … }`.
+
+A name that isn't one of these, such as a misspelled `'interger'`, is a compile error, and one that gets past the types through a cast throws at `psy sync` and when the app boots, naming the unrecognized name.
 
 Any of these shorthand representations can be wrapped in an array with 'null' to represent a nullable attribute, e.g., `['string', 'null']`. Like the full object form, the shorthand is passed via the `openapi` option:
 

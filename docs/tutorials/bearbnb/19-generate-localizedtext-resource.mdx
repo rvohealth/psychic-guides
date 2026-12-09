@@ -18,7 +18,7 @@ pnpm psy g:resource --only=update,destroy v1/host/localized-texts LocalizedText 
 Leverages `--only=update,destroy` to only generate the update and destroy actions. Each polymorphically associated model's controller will have an action for creating an associated LocalizedText model, and Host-facing serializers can display LocalizedTexts, but the actions for maintaining all LocalizedText will be centralized in the LocalizedText controller.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -254,7 +254,7 @@ index 0000000..3e0771d
 +    .attribute('title')
 +    .attribute('markdown')
 diff --git a/api/src/conf/routes.ts b/api/src/conf/routes.ts
-index a84ce45..013a229 100644
+index 409d8ed..6a3f59f 100644
 --- a/api/src/conf/routes.ts
 +++ b/api/src/conf/routes.ts
 @@ -5,6 +5,8 @@ import { PsychicRouter } from '@rvoh/psychic'
@@ -265,12 +265,12 @@ index a84ce45..013a229 100644
 +
        r.resources('places', r => {
          r.resources('rooms')
- 
-diff --git a/api/src/db/migrations/1793240746772-create-localized-text.ts b/api/src/db/migrations/1793240746772-create-localized-text.ts
+       })
+diff --git a/api/src/db/migrations/1796784611084-create-localized-text.ts b/api/src/db/migrations/1796784611084-create-localized-text.ts
 new file mode 100644
 index 0000000..978878c
 --- /dev/null
-+++ b/api/src/db/migrations/1793240746772-create-localized-text.ts
++++ b/api/src/db/migrations/1796784611084-create-localized-text.ts
 @@ -0,0 +1,46 @@
 +import { Kysely, sql } from 'kysely'
 +

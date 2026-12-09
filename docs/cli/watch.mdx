@@ -15,7 +15,7 @@ Dream, Psychic, and Kysely all use custom type compilation steps to supply their
 
 ### sync options
 
-- `--ignore-errors`: Continue syncing even if errors are encountered.
+- `--ignore-errors`: Skip the integrity checks (model tables against `types/dream.ts`, and building the routes and OpenAPI caches) when sync first boots, so types can be regenerated while serializers or OpenAPI shapes reference something the current types don't have yet. The post-sync stage still runs them.
 - `--schema-only`: Only sync the database schema types, skipping OpenAPI and other sync actions.
 - `-h, --help`: Display help for command.
 

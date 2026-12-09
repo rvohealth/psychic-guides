@@ -17,7 +17,7 @@ pnpm psy db:migrate
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -83,11 +83,11 @@ index 0000000..9e8de81
 +export const RoomBathroomSerializer = (bathroom: Bathroom) =>
 +  RoomSerializer(Bathroom, bathroom)
 +    .attribute('bathOrShowerStyle')
-diff --git a/api/src/db/migrations/1793240657184-create-room-bathroom.ts b/api/src/db/migrations/1793240657184-create-room-bathroom.ts
+diff --git a/api/src/db/migrations/1796784547198-create-room-bathroom.ts b/api/src/db/migrations/1796784547198-create-room-bathroom.ts
 new file mode 100644
 index 0000000..3c845b2
 --- /dev/null
-+++ b/api/src/db/migrations/1793240657184-create-room-bathroom.ts
++++ b/api/src/db/migrations/1796784547198-create-room-bathroom.ts
 @@ -0,0 +1,37 @@
 +import { Kysely, sql } from 'kysely'
 +
@@ -418,7 +418,7 @@ index a55e48c..b4348f8 100644
      'RoomSummarySerializer',
    ],
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index 4332741..e450fe4 100644
+index 4774444..0ed4ab0 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
 @@ -63,8 +63,10 @@ import {
@@ -432,7 +432,7 @@ index 4332741..e450fe4 100644
    PlaceStylesEnumValues,
    RoomTypesEnumValues,
  } from './db.js'
-@@ -419,10 +421,11 @@ export const schema = {
+@@ -427,10 +429,11 @@ export const schema = {
    rooms: {
      serializerKeys: ['default', 'summary'],
      scopes: {
@@ -445,7 +445,7 @@ index 4332741..e450fe4 100644
        'createdAt',
        'deletedAt',
        'id',
-@@ -432,6 +435,15 @@ export const schema = {
+@@ -440,6 +443,15 @@ export const schema = {
        'updatedAt',
      ],
      columns: {
@@ -461,7 +461,7 @@ index 4332741..e450fe4 100644
        createdAt: {
          coercedType: {} as DateTime,
          enumType: null,
-@@ -605,7 +617,7 @@ export const schema = {
+@@ -622,7 +634,7 @@ export const schema = {
  
  export const connectionTypeConfig = {
    passthroughColumns: [],
@@ -470,7 +470,7 @@ index 4332741..e450fe4 100644
    globalNames: {
      models: {
        Guest: 'guests',
-@@ -613,6 +625,7 @@ export const connectionTypeConfig = {
+@@ -630,6 +642,7 @@ export const connectionTypeConfig = {
        HostPlace: 'host_places',
        Place: 'places',
        Room: 'rooms',

@@ -225,6 +225,12 @@ export default class V1HostPlacesBaseController extends V1HostBaseController {
 
 Scoping each lookup through the association chain from `currentUser` (rather than a bare `Place.findOrFail(...)`) means the record load and the authorization check are the same query — a place that exists but doesn't belong to `currentHost` 404s instead of leaking whether the id exists.
 
+## What an action does, and where rules live
+
+An action reads params, finds records through the current user, checks what that user may do, calls the model or a service, and renders. Beyond authorization, an action holds no validation and no business rules. A check written into one action guards that one endpoint; every other writer — another endpoint, a background job, the console, a seed script — saves the row without it.
+
+A rule about saved data goes in the migration and the model (see [constraints and validations](/docs/models/validations/overview#constraints-and-validations)). State transitions, derived values, and rules spanning several models go in a model method or hook, or in a service in `src/app/services/`. [`castParam` bounds](/docs/controllers/params#bounding-length-and-range) are for request input that is never saved, such as a search term or a filter value.
+
 ## Routes and Controllers
 
 ### Connecting routes to your controllers

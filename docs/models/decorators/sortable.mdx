@@ -45,6 +45,10 @@ export async function down(db: Kysely<any>): Promise<void> {
 }
 ```
 
+## On an STI model
+
+Declare `@deco.Sortable` on the STI base; declaring it on an STI child throws when the child class is defined. For a separate position list per child type, include `type` in the scope, as in `@deco.Sortable({ scope: ['place', 'type'] })`. See [STI model constraints](/docs/models/sti#model-constraints).
+
 ## Under `@SoftDelete`
 
 If a `@deco.Sortable` model is also decorated with `@SoftDelete()`, the position column must be nullable — see the [destroying guide](/docs/models/destroying) for why.

@@ -21,7 +21,7 @@ pnpm psy db:migrate
 pnpm psy routes
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -404,11 +404,11 @@ index 0a83449..a84ce45 100644
      })
    })
  
-diff --git a/api/src/db/migrations/1793240630545-create-room.ts b/api/src/db/migrations/1793240630545-create-room.ts
+diff --git a/api/src/db/migrations/1796784529329-create-room.ts b/api/src/db/migrations/1796784529329-create-room.ts
 new file mode 100644
 index 0000000..152de47
 --- /dev/null
-+++ b/api/src/db/migrations/1793240630545-create-room.ts
++++ b/api/src/db/migrations/1796784529329-create-room.ts
 @@ -0,0 +1,49 @@
 +import { Kysely, sql } from 'kysely'
 +
@@ -1501,7 +1501,7 @@ index 538a900..a55e48c 100644
    ],
  } as const
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index 3b60d38..4332741 100644
+index 6e58ef1..4774444 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
 @@ -62,7 +62,12 @@ import {
@@ -1518,7 +1518,7 @@ index 3b60d38..4332741 100644
  
  export const schema = {
    guests: {
-@@ -411,6 +416,99 @@ export const schema = {
+@@ -419,6 +424,101 @@ export const schema = {
        },
      },
    },
@@ -1603,6 +1603,8 @@ index 3b60d38..4332741 100644
 +      },
 +    },
 +    virtualColumns: [],
++    jsonDecoratedColumns: [],
++    encryptedAttributes: {},
 +    associations: {
 +      place: {
 +        type: 'BelongsTo',
@@ -1618,7 +1620,7 @@ index 3b60d38..4332741 100644
    users: {
      serializerKeys: [],
      scopes: {
-@@ -514,6 +612,7 @@ export const connectionTypeConfig = {
+@@ -529,6 +629,7 @@ export const connectionTypeConfig = {
        Host: 'hosts',
        HostPlace: 'host_places',
        Place: 'places',

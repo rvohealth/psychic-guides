@@ -29,19 +29,22 @@ caller is authenticated. The spec demonstrates both contexts.
 pnpm psy g:controller --help
 pnpm psy g:controller Visitor/V1/Places index show
 
+# after writing the spec, reparenting Visitor/BaseController to
+# MaybeAuthedController, and adding the routes, serializers, locale
+# files and controller actions
 pnpm psy sync
 
 pnpm build
 pnpm build:spec
 
 pnpm uspec spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
-// If you get 400, use NODE_DEBUG=psychic to see OpenAPI validation errors
+# If you get 400, use NODE_DEBUG=psychic to see OpenAPI validation errors
 NODE_DEBUG=psychic pnpm uspec spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
 pnpm uspec
 ```
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
+Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -49,10 +52,10 @@ Claude-Session: https://claude.ai/code/session_01UqRHFQRjCHrGh9xPhFnGUR
 ``````
 diff --git a/api/spec/unit/controllers/Visitor/V1/PlacesController.spec.ts b/api/spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
 new file mode 100644
-index 0000000..03ded27
+index 0000000..22d9ff6
 --- /dev/null
 +++ b/api/spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
-@@ -0,0 +1,223 @@
+@@ -0,0 +1,226 @@
 +import Place from '#models/Place.js'
 +import User from '#models/User.js'
 +import { PsychicServer } from '@rvoh/psychic'
@@ -121,6 +124,7 @@ index 0000000..03ded27
 +        const { body } = await subject(place, 200)
 +
 +        expect(body).toEqual(expectedShowBody({ place, kitchen, bathroom, bedroom, den, livingRoom }))
++        expect(body).toHaveProperty('rooms.length', 5)
 +      })
 +    })
 +  })
@@ -176,6 +180,7 @@ index 0000000..03ded27
 +        const { body } = await subject(place, 200)
 +
 +        expect(body).toEqual(expectedShowBody({ place, kitchen, bathroom, bedroom, den, livingRoom }))
++        expect(body).toHaveProperty('rooms.length', 5)
 +      })
 +    })
 +  })
@@ -223,7 +228,8 @@ index 0000000..03ded27
 +    style: 'cabin',
 +    displayStyle: 'cabaña rústica',
 +
-+    rooms: [
++    // Rooms have no order yet, so the spec can't expect one
++    rooms: expect.arrayContaining([
 +      {
 +        id: kitchen.id,
 +        type: 'Kitchen',
@@ -273,7 +279,7 @@ index 0000000..03ded27
 +        displayType: 'sala de estar',
 +        title: 'The Spanish livingRoom title',
 +      },
-+    ],
++    ]) as unknown,
 +  }
 +}
 diff --git a/api/src/app/controllers/ApplicationController.ts b/api/src/app/controllers/ApplicationController.ts
@@ -325,17 +331,6 @@ index df96b74..b95e475 100644
 +    this.currentUser = await resolveCurrentUser(this)
    }
  }
-diff --git a/api/src/app/controllers/V1/BaseController.ts b/api/src/app/controllers/V1/BaseController.ts
-index a30ab80..6f2881c 100644
---- a/api/src/app/controllers/V1/BaseController.ts
-+++ b/api/src/app/controllers/V1/BaseController.ts
-@@ -1,5 +1,3 @@
- import AuthedController from '../AuthedController.js'
- 
--export default class V1BaseController extends AuthedController {
--
--}
-+export default class V1BaseController extends AuthedController {}
 diff --git a/api/src/app/controllers/Visitor/BaseController.ts b/api/src/app/controllers/Visitor/BaseController.ts
 new file mode 100644
 index 0000000..ee11816
@@ -435,24 +430,16 @@ index 3a3909d..f18fd63 100644
    }
  
 diff --git a/api/src/app/models/Room/Den.ts b/api/src/app/models/Room/Den.ts
-index 6cac44b..dac86a9 100644
+index 6bfa8ba..dac86a9 100644
 --- a/api/src/app/models/Room/Den.ts
 +++ b/api/src/app/models/Room/Den.ts
-@@ -1,5 +1,5 @@
- import { STI } from '@rvoh/dream'
--import { DreamColumn, DreamSerializers } from '@rvoh/dream/types'
-+import { DreamSerializers } from '@rvoh/dream/types'
- import Room from '#models/Room.js'
- 
- @STI(Room)
-@@ -8,7 +8,7 @@ export default class Den extends Room {
+@@ -8,6 +8,7 @@ export default class Den extends Room {
      return {
        default: 'Room/DenSerializer',
        summary: 'Room/DenSummarySerializer',
 +      forVisitors: 'Room/DenForVisitorsSerializer',
      }
    }
--
  }
 diff --git a/api/src/app/models/Room/Kitchen.ts b/api/src/app/models/Room/Kitchen.ts
 index b94f747..0469a38 100644
@@ -467,24 +454,16 @@ index b94f747..0469a38 100644
    }
  
 diff --git a/api/src/app/models/Room/LivingRoom.ts b/api/src/app/models/Room/LivingRoom.ts
-index caba904..3b1db04 100644
+index dc5b37a..3b1db04 100644
 --- a/api/src/app/models/Room/LivingRoom.ts
 +++ b/api/src/app/models/Room/LivingRoom.ts
-@@ -1,5 +1,5 @@
- import { STI } from '@rvoh/dream'
--import { DreamColumn, DreamSerializers } from '@rvoh/dream/types'
-+import { DreamSerializers } from '@rvoh/dream/types'
- import Room from '#models/Room.js'
- 
- @STI(Room)
-@@ -8,7 +8,7 @@ export default class LivingRoom extends Room {
+@@ -8,6 +8,7 @@ export default class LivingRoom extends Room {
      return {
        default: 'Room/LivingRoomSerializer',
        summary: 'Room/LivingRoomSummarySerializer',
 +      forVisitors: 'Room/LivingRoomForVisitorsSerializer',
      }
    }
--
  }
 diff --git a/api/src/app/serializers/PlaceSerializer.ts b/api/src/app/serializers/PlaceSerializer.ts
 index a4a00c3..1014927 100644
@@ -818,10 +797,10 @@ index df70a1a..e065634 100644
 +  es,
  }
 diff --git a/api/src/conf/routes.ts b/api/src/conf/routes.ts
-index 013a229..295d6c2 100644
+index 6a3f59f..295d6c2 100644
 --- a/api/src/conf/routes.ts
 +++ b/api/src/conf/routes.ts
-@@ -1,15 +1,19 @@
+@@ -1,9 +1,14 @@
  import adminRoutes from '#conf/routes.admin.js'
  import internalRoutes from '#conf/routes.internal.js'
 +import VisitorV1PlacesController from '#controllers/Visitor/V1/PlacesController.js'
@@ -836,12 +815,6 @@ index 013a229..295d6c2 100644
      r.namespace('host', r => {
        r.resources('localized-texts', { only: ['update', 'destroy'] })
  
-       r.resources('places', r => {
-         r.resources('rooms')
--
-       })
-     })
-   })
 diff --git a/api/src/openapi/mobile.openapi.json b/api/src/openapi/mobile.openapi.json
 index 7ebe66d..1e753d3 100644
 --- a/api/src/openapi/mobile.openapi.json
@@ -2570,10 +2543,10 @@ index 0f826c1..f8f3481 100644
      'RoomSummarySerializer',
    ],
 diff --git a/api/src/types/dream.ts b/api/src/types/dream.ts
-index d73f541..c881e17 100644
+index a592003..faaa9b3 100644
 --- a/api/src/types/dream.ts
 +++ b/api/src/types/dream.ts
-@@ -456,7 +456,7 @@ export const schema = {
+@@ -464,7 +464,7 @@ export const schema = {
      },
    },
    places: {
@@ -2582,7 +2555,7 @@ index d73f541..c881e17 100644
      scopes: {
        default: ['dream:SoftDelete'],
        named: [],
-@@ -585,7 +585,7 @@ export const schema = {
+@@ -595,7 +595,7 @@ export const schema = {
      },
    },
    rooms: {

@@ -263,7 +263,8 @@ workersApp.set('background', {
 Run `pnpm psy sync` after changing the queue names, then route a service to one with `queue` instead of `workstream`:
 
 ```ts
-export class BookingNotificationService extends ApplicationBackgroundedService {
+// app/services/BookingNotificationService.ts
+export default class BookingNotificationService extends ApplicationBackgroundedService {
   public static override get backgroundJobConfig(): BackgroundJobConfig<ApplicationBackgroundedService> {
     return { queue: 'BookingNotifications' }
   }
