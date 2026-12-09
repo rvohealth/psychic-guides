@@ -132,7 +132,7 @@ Additionally, a spec file will be generated, which is empty by default, but read
 
 ## After the generator runs
 
-1. **Update the migration file as needed** (e.g., add `unique()` to a column) — see the [migrations guide](/docs/migrations/overview).
+1. **Update the migration file as needed** — see the [migrations guide](/docs/migrations/overview). Column shorthand adds `.unique()` to a column whose name ends in `email`, `token` or `uuid`; delete it where values repeat (`guest_email` on `bookings`), and where one must stay unique on a soft-deleted table, use a [partial unique index](/docs/models/destroying#natural-key-unique-indexes) instead.
 2. **Run migrations**: `pnpm psy db:migrate`. Under the default `NODE_ENV=test` this also runs `sync` automatically — don't follow it with a separate `pnpm psy sync` in that environment.
 3. **For a resource generator**, update the generated controller spec first, then the corresponding controller. Generated action bodies start commented out, and an action that sends no response returns 404 — so a generated spec that expects success fails with 404 until its action is filled in.
 
