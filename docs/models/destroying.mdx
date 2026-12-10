@@ -1,6 +1,6 @@
 ---
 sidebar_position: 5
-ai_summary: "Methods for destroying records include destroy (instance method) and destroyAssociation (for associations). Supports cascading deletes via dependent: 'destroy'. SoftDelete decorator enables soft deletion with deleted_at column, hiding records from queries by default. Covers undestroy/reallyDestroy, restrict foreign keys, partial unique indexes, and Sortable position columns."
+ai_summary: "Methods for destroying records include destroy (instance method) and destroyAssociation (for associations). Supports cascading deletes via dependent: 'destroy'. SoftDelete decorator enables soft deletion with deleted_at column, hiding records from queries by default. Covers undestroy/reallyDestroy, restoring by natural key with undestroy: true on updateOrCreateBy/findOrCreateBy, restrict foreign keys, partial unique indexes, and Sortable position columns."
 ---
 
 import RoutesOutput from '@site/src/components/ui/routes-output'
@@ -174,6 +174,25 @@ Query-level undestroy is also available, for restoring a plurality of records in
 ```ts
 await Place.removeDefaultScope('dream:SoftDelete').where({ id }).undestroy()
 ```
+
+### Restoring by natural key
+
+To restore a record by its natural key, or create it when there is none, pass `undestroy: true` to [`updateOrCreateBy`](/docs/models/querying/updateOrCreateBy) or [`findOrCreateBy`](/docs/models/querying/findOrCreateBy):
+
+```ts
+const place = await Place.updateOrCreateBy(
+  { slug: 'cozy-cabin' },
+  { with: { name: 'Cozy Cabin' }, undestroy: true }
+)
+```
+
+A live match always wins. When there is none, the most recently deleted match is restored just as `undestroy()` would restore it, cascade included. `updateOrCreateBy` then saves `with` onto the restored record, while `findOrCreateBy` returns it with its old values and ignores `createWith`. Passing `undestroy: true` on a model without `@SoftDelete()` throws.
+
+Use these two methods even where concurrent requests may race, and back the lookup with a [partial unique index](#natural-key-unique-indexes). The losing insert then fails with a unique violation instead of adding a duplicate; the response is a `500` unless you [catch it](/docs/controllers/exception-handling#409-from-a-database-constraint).
+
+:::caution
+`createOrFindBy` and `createOrUpdateBy` accept `undestroy: true` too, but they insert first and restore only when that insert collides with an existing row. Under a partial unique index a soft-deleted row never collides, so they create a second record and leave the old one deleted, with no error.
+:::
 
 ## Deleting @SoftDelete models from the database
 

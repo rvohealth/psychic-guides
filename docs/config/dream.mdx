@@ -79,7 +79,7 @@ Dream provides the ability for you to house multiple database connections within
   })
 ```
 
-Be sure to add any new environment variables to your .env and .env.test files.
+Be sure to add any new environment variables to your .env and .env.test files. In `.env.test`, tell the connections' databases apart with a word, never a trailing number: `bearbnb_test` and `bearbnb_reporting_test`, not `bearbnb_test_2`. Migrating a connection recreates the [numbered copies](#paralleltests) of its test database (`bearbnb_test_2` and up), silently dropping any database that already has one of those names.
 
 2. Run sync
 

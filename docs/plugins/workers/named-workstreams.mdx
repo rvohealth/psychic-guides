@@ -1,7 +1,7 @@
 ---
 sidebar_position: 9
 title: named workstreams
-ai_summary: "Named workstreams isolate work within dedicated BullMQ queues. Configure in conf/initializers/workers.ts namedWorkstreams array, optionally with their own Redis connections. Set workstream via backgroundJobConfig getter. A workstream's name becomes its jobs' group.id — a BullMQ Pro surface open-source BullMQ ignores — while the job's priority is still written to BullMQ's top-level priority field, so isolation and priority ordering hold together. Enables resource control and better visualization in BullMQ dashboards."
+ai_summary: "Named workstreams isolate work within dedicated BullMQ queues. Configure in conf/initializers/workers.ts namedWorkstreams array, optionally with their own Redis connections. Set workstream via backgroundJobConfig getter. A workstream's name becomes its jobs' group.id — a BullMQ Pro surface open-source BullMQ ignores — while open-source BullMQ still gets the job's top-level priority, so isolation and priority ordering hold together. Enables resource control and better visualization in BullMQ dashboards."
 ---
 
 # Named workstreams
@@ -52,7 +52,7 @@ class IntercomSync extends ApplicationBackgroundedService {
 
 ## Isolation and priority hold together
 
-A workstream's `name` also becomes the `group.id` on that workstream's jobs and workers — a BullMQ Pro surface that open-source BullMQ stores and ignores. The job's priority is unaffected: Psychic writes the mapped priority number to BullMQ's top-level `priority` on every job, grouped or not, so a service on a named workstream keeps its priority ordering. See [Priority](./priority) for the full detail.
+A workstream's `name` also becomes the `group.id` on that workstream's jobs and workers — a BullMQ Pro surface that open-source BullMQ stores and ignores. A service on a named workstream keeps its priority ordering: open-source BullMQ reads each job's top-level `priority`, and BullMQ Pro orders the jobs within the workstream's group by `group.priority`. See [Priority](./priority) for the full detail.
 
 ## Per-workstream connections
 

@@ -1,5 +1,5 @@
 ---
-ai_summary: "The findOrCreateBy method finds a record by attributes or creates it if not found. The createWith option specifies attributes to apply only when creating. Cannot be chained with query methods. Can be used within transactions."
+ai_summary: "The findOrCreateBy method finds a record by attributes or creates it if not found. The createWith option specifies attributes to apply only when creating. On a @SoftDelete model, undestroy: true restores a soft-deleted match instead of creating a new record. Cannot be chained with query methods. Can be used within transactions."
 ---
 # findOrCreateBy
 
@@ -14,6 +14,19 @@ const user = await User.findOrCreateBy(
 ```
 
 The `findOrCreateBy` method cannot be chained with other chainable query methods.
+
+## Restoring a soft-deleted match
+
+On a `@SoftDelete()` model, pass `undestroy: true` to restore the most recently deleted match when there is no live one, rather than create a new record:
+
+```ts
+const place = await Place.findOrCreateBy(
+  { slug: 'cozy-cabin' },
+  { createWith: { name: 'Cozy Cabin' }, undestroy: true }
+)
+```
+
+A restored record was found, not created, so it keeps its old values and `createWith` is not applied. See [restoring by natural key](/docs/models/destroying#restoring-by-natural-key).
 
 ## Transactions
 

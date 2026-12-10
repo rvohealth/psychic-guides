@@ -206,7 +206,7 @@ Manually typing OpenAPI specs can be _pretty_ annoying after a while, so we have
 | `'json'` | `{ type: 'object' }` |
 | `'null'` | `{ type: 'null' }` |
 
-Every one of these except `'json'` and `'null'` has an array form (`'string[]'`, `'uuid[]'`, `'time[]'`, …), which expands to `{ type: 'array', items: … }`.
+Every one of these except `'json'` and `'null'` has an array form (`'string[]'`, `'uuid[]'`, `'time[]'`, …), which expands to `{ type: 'array', items: … }`. To limit an array, write it in the object form with `minItems`, `maxItems` or `uniqueItems`, as in `{ type: 'string[]', maxItems: 3 }`.
 
 A name that isn't one of these, such as a misspelled `'interger'`, is a compile error, and one that gets past the types through a cast throws at `psy sync` and when the app boots, naming the unrecognized name.
 
