@@ -1,7 +1,7 @@
 ---
 sidebar_position: 6
 title: backgroundWith
-ai_summary: "backgroundWith({ delay, priority }, methodName, ...args) is the per-call form for backgrounded services and models. delay queues the job to run at least that far in the future (seconds, minutes, hours, days); priority overrides backgroundJobConfig for that one job. A delay's optional jobId gives debounce behavior: re-backgrounding the same jobId overwrites the queued job and resets the timer. The debounce delay must be at least 3 seconds or it throws."
+ai_summary: "backgroundWith({ delay, priority }, methodName, ...args) is the per-call form for backgrounded services and models. delay queues the job to run at least that far in the future (seconds, minutes, hours, days); priority overrides backgroundJobConfig for that one job. A delay's optional jobId gives debounce behavior: re-backgrounding the same jobId while the job waits out its delay replaces it, discarding the earlier arguments, and restarts the delay. A call in the last second of the delay queues a second job, and there is no maximum wait, so the handler should read current state and tolerate a second run. The debounce delay must be at least 3 seconds or it throws."
 ---
 
 # backgroundWith
@@ -32,7 +32,7 @@ Routing is not per-call: `workstream` is read from the class's `backgroundJobCon
 
 ## Debounce
 
-`delay` carries an optional `jobId`, which gives debounce behavior. If a job with that `jobId` is already queued with a delay, re-backgrounding with the same `jobId` overwrites the previous job and resets the delay timer from the current time. For example, if the application syncs user data to Intercom every time the user changes, and users make multiple changes in quick succession, debouncing collapses those into one sync.
+`delay` carries an optional `jobId`, which gives debounce behavior. While a job with that `jobId` is waiting out its delay, re-backgrounding with the same `jobId` replaces it and restarts the delay from the current time. For example, if the application syncs user data to Intercom every time the user changes, and users make multiple changes in quick succession, debouncing collapses those into one sync.
 
 ```ts
 class IntercomSync extends ApplicationBackgroundedService {
@@ -52,10 +52,18 @@ class IntercomSync extends ApplicationBackgroundedService {
 }
 ```
 
-What debounce guarantees is that the job runs **at least** once, at or after the moment it was last scheduled. It collapses repeated expensive work; it does not guarantee the work happens only once. Re-arming the same `jobId` from inside the job's own running handler is safe.
+What debounce guarantees is that the job runs **at least** once, at or after the moment it was last scheduled. It collapses repeated expensive work; it does not guarantee the work happens only once. Three consequences follow:
+
+- **Only the last call's arguments survive.** Replacing the waiting job discards the arguments of the earlier call, so pass an ID and have the handler read current state, as `_syncUser` does above.
+- **A call in the last second of the delay queues a second job.** The pending job is left to run and the new call gets a job of its own, so write the handler to tolerate a second run.
+- **There is no maximum wait.** Calls that keep arriving closer together than the delay minus one second postpone the job indefinitely. Work that must run within a limit needs a stored time recording when it was first owed.
+
+Re-arming the same `jobId` from inside the job's own running handler is safe.
 
 The debounce delay must be at least 3 seconds; a shorter one throws.
 
 When the timing itself is what matters rather than the collapsing, reach for a [scheduled job](./scheduled) with a datetime check on the model instead.
+
+In specs, the `jobId` is ignored along with the rest of the delay; see [specs for a debounced method](./testing#specs-for-a-debounced-method).
 
 See https://docs.bullmq.io/guide/jobs/deduplication#debounce-mode for implementation details.

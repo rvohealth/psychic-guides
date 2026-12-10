@@ -244,17 +244,17 @@ for (const [i, params] of itemsParams.entries()) {
 
 ## serializers
 
-The base serializers `--sti-base-serializer` generates are intentionally generic: each takes a `StiChildClass` parameter, and the summary serializer renders `type` right after `id`, with an enum holding only the child's class name, which the default serializer inherits. Each child passes its own class, which narrows the OpenAPI `type` enum to that child's name and lets the child's serializer add its own columns. When hand-adding a serializer variant, keep the `StiChildClass` parameter and render `type` as the single child enum value:
+The base serializers `--sti-base-serializer` generates are intentionally generic: each takes a `StiChildClass` parameter and a record typed `<T extends Room>`, and the summary serializer renders `type` right after `id`, with an enum holding only the child's class name, which the default serializer inherits. Each child passes its own class, which narrows the OpenAPI `type` enum to that child's name and lets the child's serializer add its own columns. When hand-adding a serializer variant, keep the `StiChildClass` parameter and the `<T extends Room>` record type, which lets a child's serializer render the child's own properties, and render `type` as the single child enum value:
 
 ```ts
-export const RoomForGuestsSerializer = (
-  StiChildClass: typeof Room | null,
-  room: Room,
+export const RoomForGuestsSerializer = <T extends Room>(
+  StiChildClass: typeof Room,
+  room: T,
   passthrough: { locale: LocalesEnum },
 ) =>
   DreamSerializer(StiChildClass ?? Room, room, passthrough)
     .attribute('id')
-    .attribute('type', { openapi: { type: 'string', enum: [StiChildClass?.sanitizedName || room.type] } })
+    .attribute('type', { openapi: { type: 'string', enum: [(StiChildClass ?? Room).sanitizedName] } })
     .delegatedAttribute('currentLocalizedText', 'title')
 ```
 

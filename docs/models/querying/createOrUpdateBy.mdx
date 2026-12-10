@@ -27,3 +27,7 @@ const user = await User.createOrUpdateBy(
 )
 // User{email: 'test@example.com', name: 'Alice'}
 ```
+
+## Soft-deleted records
+
+To restore a soft-deleted match, use [`updateOrCreateBy`](./updateOrCreateBy#restoring-a-soft-deleted-match) with `undestroy: true` rather than `createOrUpdateBy`. `createOrUpdateBy` restores only when its insert collides with the deleted row, which never happens under a [partial unique index](/docs/models/destroying#natural-key-unique-indexes) that leaves soft-deleted rows out.

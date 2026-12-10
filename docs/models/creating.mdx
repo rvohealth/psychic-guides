@@ -79,4 +79,6 @@ const booking = await Booking.createOrFindBy(
 
 Without a real unique index on the lookup attribute(s), `createOrFindBy` can silently insert duplicate rows — it only detects an existing record via a uniqueness violation on the insert, and has no lookup attributes indexed to violate.
 
+On a `@SoftDelete()` model, `findOrCreateBy` with `undestroy: true` restores a soft-deleted match instead of creating a new record. Use it rather than `createOrFindBy` for this, even where requests may race: see [restoring by natural key](/docs/models/destroying#restoring-by-natural-key).
+
 Dream also provides `updateOrCreateBy` and `createOrUpdateBy` for an upsert-style find-or-update pattern — see the [`updateOrCreateBy`](/docs/models/querying/updateOrCreateBy) and [`createOrUpdateBy`](/docs/models/querying/createOrUpdateBy) guides.

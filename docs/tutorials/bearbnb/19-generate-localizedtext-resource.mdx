@@ -16,9 +16,6 @@ pnpm psy g:resource --only=update,destroy v1/host/localized-texts LocalizedText 
 ```
 
 Leverages `--only=update,destroy` to only generate the update and destroy actions. Each polymorphically associated model's controller will have an action for creating an associated LocalizedText model, and Host-facing serializers can display LocalizedTexts, but the actions for maintaining all LocalizedText will be centralized in the LocalizedText controller.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes

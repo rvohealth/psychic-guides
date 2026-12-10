@@ -90,7 +90,7 @@ Because expanders run at `last` priority, they only claim worker slots when no `
 
 ## Isolating the fan-out to its own queue
 
-To keep this fan-out off the default queue entirely — so it can't crowd out unrelated `not_urgent`/`last` work there — route both the expander and the individual-worker service to the same named [workstream](./named-workstreams). The mapped priority is written to BullMQ's top-level `priority` on every job, grouped or not, so the expander/individual backpressure survives the isolation on open-source BullMQ and on BullMQ Pro alike.
+To keep this fan-out off the default queue entirely — so it can't crowd out unrelated `not_urgent`/`last` work there — route both the expander and the individual-worker service to the same named [workstream](./named-workstreams). Their jobs then share one queue and, on BullMQ Pro, one group, so the expander/individual backpressure survives the isolation on open-source BullMQ and on BullMQ Pro alike.
 
 On a shared queue, a [check-in/heartbeat job](./priority) at `last` waits behind every expander enqueued before it, for most of a long run, so the check-in can miss its window while the workers are healthy. Isolating the fan-out keeps the check-in on time.
 

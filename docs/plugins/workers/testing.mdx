@@ -5,9 +5,11 @@ ai_summary: >-
   Backgrounded methods invoked immediately during tests by default. Set
   testInvocation to 'manual' to push jobs into BullMQ queues. Use
   WorkerTestUtils.clean() to reset Redis between tests. Use
-  WorkerTestUtils.work() to manually work off jobs. WorkerTestUtils comes from
-  @rvoh/psychic-workers/utils. WorkerTestUtils.workScheduled() runs a
-  scheduled job's pending occurrence under either testInvocation mode.
+  WorkerTestUtils.work() to manually work off undelayed jobs. WorkerTestUtils
+  comes from @rvoh/psychic-workers/utils. WorkerTestUtils.workScheduled() runs
+  delayed jobs, and a scheduled job's pending occurrence under either
+  testInvocation mode. Spec a debounced method by asserting what reaches
+  backgroundWith.
 pagination_next: null
 ---
 
@@ -17,9 +19,29 @@ By default, your backgrounded methods will be immediately invoked during tests. 
 
 This default applies to `background(...)` and [`backgroundWith(...)`](./backgroundWith) — a spec that calls either executes the work immediately and synchronously, with the delay ignored, and no queue flush needed. `schedule(...)` is not inline work: in test as in every other environment it registers a BullMQ job scheduler, so a spec that calls it runs nothing. The flip side: any environment guard inside the method (e.g. `if (serverEnvironment !== 'production') return`) also fires in tests, so a guarded method needs a `force`-style override to be exercised in a spec.
 
+## specs for a debounced method
+
+The whole `delay` is ignored, `jobId` included, so a [debounced](./backgroundWith#debounce) method runs once per call: a spec that calls it twice and expects one run fails. Spec the debounce by asserting what reaches `backgroundWith` instead:
+
+```ts
+it('debounces the sync per user', async () => {
+  const spy = vi.spyOn(IntercomSync, 'backgroundWith').mockResolvedValue(undefined)
+
+  await IntercomSync.syncUser(user)
+
+  expect(spy).toHaveBeenCalledWith(
+    { delay: { minutes: 2, jobId: `intercom-sync-user-${user.id}` } },
+    '_syncUser',
+    user.id
+  )
+})
+```
+
+Only a spec of the collapsing itself needs manual mode, described below, with a running Redis and `WorkerTestUtils.workScheduled()` to run the delayed job.
+
 ## config
 
-To do this, you will first need to set the `testInvocation` to `manual`. This can be done by setting it in your workers config, like so:
+To push jobs into BullMQ queues and work them off manually, you will first need to set the `testInvocation` to `manual`. This can be done by setting it in your workers config, like so:
 
 ```ts
 // conf/initializers/workers.ts
@@ -74,7 +96,7 @@ it('does a thing', async () => {
 })
 ```
 
-You may also have scheduled jobs in the mix. For this, we provide a special `workScheduled` method, which can target specific queues and classes. It works under either `testInvocation` mode: `schedule(...)` registers a real BullMQ job scheduler even under the default `automatic` mode, and nothing runs until `workScheduled` works off its pending occurrence. That makes it the way to exercise a scheduled method in a spec without switching to manual mode.
+`work()` runs only undelayed jobs. For delayed jobs, such as those queued by `backgroundWith` with a `delay`, and for scheduled jobs, we provide a special `workScheduled` method, which can target specific queues and classes. For scheduled jobs, it works under either `testInvocation` mode: `schedule(...)` registers a real BullMQ job scheduler even under the default `automatic` mode, and nothing runs until `workScheduled` works off its pending occurrence. That makes it the way to exercise a scheduled method in a spec without switching to manual mode.
 
 ```ts
 // manually invokes all delayed jobs right now

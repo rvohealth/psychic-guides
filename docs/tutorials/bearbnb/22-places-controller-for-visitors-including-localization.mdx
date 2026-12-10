@@ -42,9 +42,6 @@ pnpm uspec spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
 NODE_DEBUG=psychic pnpm uspec spec/unit/controllers/Visitor/V1/PlacesController.spec.ts
 pnpm uspec
 ```
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes
@@ -496,7 +493,7 @@ index a4a00c3..1014927 100644
 +    .attribute('sleeps')
 +    .rendersMany('rooms', { serializerKey: 'forVisitors' })
 diff --git a/api/src/app/serializers/Room/BathroomSerializer.ts b/api/src/app/serializers/Room/BathroomSerializer.ts
-index 9e8de81..8784719 100644
+index 9e8de81..8ca0ec5 100644
 --- a/api/src/app/serializers/Room/BathroomSerializer.ts
 +++ b/api/src/app/serializers/Room/BathroomSerializer.ts
 @@ -1,5 +1,12 @@
@@ -537,9 +534,9 @@ index 9e8de81..8784719 100644
 +
 +export const RoomBathroomForVisitorsSerializer = (roomBathroom: Bathroom, passthrough: { locale: LocalesEnum }) =>
 +  RoomForVisitorsSerializer(Bathroom, roomBathroom, passthrough)
-+    .rendersOne<Bathroom>('bathOrShowerStyle', { serializer: BathOrShowerStyleSerializer })
++    .rendersOne('bathOrShowerStyle', { serializer: BathOrShowerStyleSerializer })
 diff --git a/api/src/app/serializers/Room/BedroomSerializer.ts b/api/src/app/serializers/Room/BedroomSerializer.ts
-index a758a17..ddfebf7 100644
+index a758a17..c3c038c 100644
 --- a/api/src/app/serializers/Room/BedroomSerializer.ts
 +++ b/api/src/app/serializers/Room/BedroomSerializer.ts
 @@ -1,5 +1,8 @@
@@ -565,7 +562,7 @@ index a758a17..ddfebf7 100644
 +    })
 +
 +export const RoomBedroomForVisitorsSerializer = (roomBedroom: Bedroom, passthrough: { locale: LocalesEnum }) =>
-+  RoomForVisitorsSerializer(Bedroom, roomBedroom, passthrough).rendersMany<Bedroom>('bedTypes', {
++  RoomForVisitorsSerializer(Bedroom, roomBedroom, passthrough).rendersMany('bedTypes', {
 +    serializer: BedTypeSerializer,
 +  })
 diff --git a/api/src/app/serializers/Room/DenSerializer.ts b/api/src/app/serializers/Room/DenSerializer.ts
@@ -587,7 +584,7 @@ index cf1dff8..6ad7bf7 100644
 +export const RoomDenForVisitorsSerializer = (roomDen: Den, passthrough: { locale: LocalesEnum }) =>
 +  RoomForVisitorsSerializer(Den, roomDen, passthrough)
 diff --git a/api/src/app/serializers/Room/KitchenSerializer.ts b/api/src/app/serializers/Room/KitchenSerializer.ts
-index 7af4b41..bcdb4a4 100644
+index 7af4b41..df9508c 100644
 --- a/api/src/app/serializers/Room/KitchenSerializer.ts
 +++ b/api/src/app/serializers/Room/KitchenSerializer.ts
 @@ -1,5 +1,8 @@
@@ -613,7 +610,7 @@ index 7af4b41..bcdb4a4 100644
 +    })
 +
 +export const RoomKitchenForVisitorsSerializer = (roomKitchen: Kitchen, passthrough: { locale: LocalesEnum }) =>
-+  RoomForVisitorsSerializer(Kitchen, roomKitchen, passthrough).rendersMany<Kitchen>('appliances', {
++  RoomForVisitorsSerializer(Kitchen, roomKitchen, passthrough).rendersMany('appliances', {
 +    serializer: ApplianceSerializer,
 +  })
 diff --git a/api/src/app/serializers/Room/LivingRoomSerializer.ts b/api/src/app/serializers/Room/LivingRoomSerializer.ts

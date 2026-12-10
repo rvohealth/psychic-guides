@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: unit
 pagination_prev: null
-ai_summary: "Unit specs test backend components in isolation (helpers, models, services, controllers). Uses Vitest. Configuration in spec/unit/vite.config.ts. cleanTestDb empties the database before each spec. Supports parallelism: each spec worker claims its own database from a pool sized by parallelTests, so run uspec and fspec one at a time. Covers the factory pattern (including STI and side-effect-hook factories; skipHooks skips before and after hooks), toMatchDreamModels (same class and primary key per model, order-insensitive, duplicates count)/toMatchDreamModel matchers, typed OpenapiSpecRequest controller specs via the tests spec and the generated authentication helper, background worker testing, stubbing env values with vi.stubEnv in beforeEach (spec files share one process and run in shuffled order; the setup's afterEach unstubs envs, globals and fake timers), spying on a module export instead of vi.mock-ing an app module (vi.mock belongs in a *.isolated.spec.ts file), and spec organization conventions."
+ai_summary: "Unit specs test backend components in isolation (helpers, models, services, controllers). Uses Vitest. Configuration in spec/unit/vite.config.ts. cleanTestDb empties the database before each spec. Supports parallelism: each spec worker claims its own database from a pool sized by parallelTests, so run uspec and fspec one at a time. Covers the factory pattern (including STI and side-effect-hook factories; skipHooks skips before and after hooks), toMatchDreamModels (same class and primary key per model, order-insensitive, duplicates count)/toMatchDreamModel matchers, date and time matchers (toEqualCalendarDate, toEqualClockTime, toEqualClockTimeTz, toEqualDateTime), typed OpenapiSpecRequest controller specs via the tests spec and the generated authentication helper, background worker testing, stubbing env values with vi.stubEnv in beforeEach (spec files share one process and run in shuffled order; the setup's afterEach unstubs envs, globals and fake timers), spying on a module export instead of vi.mock-ing an app module (vi.mock belongs in a *.isolated.spec.ts file), and spec organization conventions."
 ---
 
 import PackageManagerTabs from '@site/src/components/ui/package-manager-tabs'
@@ -399,12 +399,15 @@ Test soft deletes by testing behavior, not implementation: verify the record is 
 
 ## Matchers
 
-Alongside standard vitest matchers, Psychic's spec helpers add matchers for Dream models:
+Alongside standard vitest matchers, Psychic's spec helpers add matchers for Dream models and for date and time values:
 
 ```ts
 // Dream model matching
 expect(result).toMatchDreamModels([bedroom, kitchen])  // Same class + primary key per model, order-insensitive
 expect(result).toMatchDreamModel(bedroom)               // Single model
+
+// Date and time matching: toEqualCalendarDate, toEqualClockTime, toEqualClockTimeTz, toEqualDateTime
+expect(booking.startsOn).toEqualCalendarDate(startsOn)
 
 // Standard vitest matchers
 expect(body).toEqual(expect.objectContaining({ id: place.id }))
@@ -413,6 +416,12 @@ expect(place.name).toEqual('Expected Name')
 ```
 
 `toMatchDreamModels` sorts both the received and the expected list by each model's comparison key, then requires every pair to have the same class and primary key, so the assertion passes regardless of the order the query returned rows in. That's exactly what you want for a query whose order you don't control — `expect(rooms).toMatchDreamModels([bedroom, kitchen])` holds whether the rows come back `[bedroom, kitchen]` or `[kitchen, bedroom]`. Duplicates count: `[bedroom, bedroom]` does not match `[bedroom, kitchen]`.
+
+Compare a date or time value with the matcher for its class rather than `toEqual`, which compares private fields and can fail on equal values:
+
+- A `CalendarDate`, `ClockTime` or `ClockTimeTz` caches a string on the instance when it is saved or compared, so a reloaded value may not deep-equal the one you saved. The failure says "Compared values serialize to the same structure".
+- A `DateTime` also carries a zone, and a reloaded one is always UTC. `toEqualDateTime` compares the instant alone.
+- `toEqualClockTimeTz` does compare the offset, and a reloaded value is UTC, so convert the expected value first: `toEqualClockTimeTz(callWindowStart.setZone('UTC'))`.
 
 :::caution Don't assert order a query doesn't guarantee
 A Dream query without an explicit `order` — `.all()`, an unordered `associationQuery(...).all()`, a `pluck` — carries no SQL `ORDER BY`, so Postgres may return rows in any order. Reaching for an order-sensitive assertion (`toEqual`, indexing `results[0]`, `.map(r => r.id)` against a fixed list) on such a query is a latent flake — the row sequence you happen to observe today is not a guarantee. When order is part of what you're testing, make it explicit in the query (`.order({ name: 'asc' })`, an association `order` option) or sort the results before asserting, and only then assert the sequence.

@@ -35,9 +35,6 @@ natural key would keep reserving it. That's why the unique indexes on
 `users.email`, `guests.user_id`, `hosts.user_id` and on `localized_texts`
 only constrain live rows (`WHERE deleted_at IS NULL`), so, for example,
 a new User can reuse the email address of a destroyed User.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqRHFQPpMENv7MSaZHCYdP
 ``````
 
 ## Changes

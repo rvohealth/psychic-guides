@@ -1,5 +1,5 @@
 ---
-ai_summary: "The updateOrCreateBy method finds and updates a record, or creates it if not found. Functionally equivalent to upsert but runs in two queries (race condition risk). All lifecycle hooks run unless skipHooks is passed. Cannot be chained with query methods. Can be used with transactions."
+ai_summary: "The updateOrCreateBy method finds and updates a record, or creates it if not found. Functionally equivalent to upsert but runs in two queries (race condition risk). All lifecycle hooks run unless skipHooks is passed. On a @SoftDelete model, undestroy: true restores and updates a soft-deleted match instead of creating a new record. Cannot be chained with query methods. Can be used with transactions."
 ---
 # updateOrCreateBy
 
@@ -31,6 +31,19 @@ const user = await User.updateOrCreateBy(
 )
 // User{email: 'test@example.com', name: 'Alice'}
 ```
+
+## Restoring a soft-deleted match
+
+On a `@SoftDelete()` model, pass `undestroy: true` to restore the most recently deleted match when there is no live one, rather than create a new record. The `with` attributes are then saved onto the restored record:
+
+```ts
+const place = await Place.updateOrCreateBy(
+  { slug: 'cozy-cabin' },
+  { with: { name: 'Cozy Cabin' }, undestroy: true }
+)
+```
+
+See [restoring by natural key](/docs/models/destroying#restoring-by-natural-key).
 
 ## Transactions
 
