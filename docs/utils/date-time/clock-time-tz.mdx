@@ -367,7 +367,8 @@ t1.equals(t3) // false (different timezone offset)
 // Same instant, different timezones
 const estTime = ClockTimeTz.fromISO('14:30:00-05:00')
 const utcTime = ClockTimeTz.fromISO('19:30:00+00:00')
-estTime.equals(utcTime) // true (same instant in time)
+estTime.equals(utcTime) // false (different timezone offset)
+estTime.setZone('UTC').equals(utcTime) // true (same time once both are in UTC)
 ```
 
 ### Same Period
@@ -391,10 +392,11 @@ const t3 = ClockTimeTz.fromISO('09:15:00-05:00')
 ClockTimeTz.min(t1, t2, t3) // t3 (09:15:00-05:00)
 ClockTimeTz.max(t1, t2, t3) // t2 (16:45:00-05:00)
 
-// Across timezones (compares actual instants)
+// Across timezones, min and max compare local times, so convert to one zone first
 const estTime = ClockTimeTz.fromISO('14:30:00-05:00')
-const pstTime = ClockTimeTz.fromISO('11:30:00-08:00')
-ClockTimeTz.min(estTime, pstTime) // same instant, returns first
+const pstTime = ClockTimeTz.fromISO('12:30:00-08:00')
+ClockTimeTz.min(estTime, pstTime) // pstTime (12:30 is the earlier local time)
+ClockTimeTz.min(estTime.setZone('UTC'), pstTime.setZone('UTC')) // estTime in UTC (19:30:00Z)
 ```
 
 ## Usage with Models
