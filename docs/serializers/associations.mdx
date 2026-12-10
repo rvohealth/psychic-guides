@@ -125,7 +125,7 @@ export const RoomBathroomForGuestsSerializer = (
     .rendersOne('bathOrShowerStyle', { serializer: BathOrShowerStyleSerializer })
 ```
 
-In a `DreamSerializer`, a property that is not an association, like `bedTypes` and `bathOrShowerStyle` above, requires a `serializer`, or a `viewModelClass` when its value is a [view model](./view-models). Leaving it out is a compile error, and an error at boot. `preloadFor` doesn't load what such a property reads, so when a getter only returns an association, render the association itself under that name instead: `.rendersOne('user', { as: 'owner' })`.
+In a `DreamSerializer`, a property that is not an association, like `bedTypes` and `bathOrShowerStyle` above, requires a `serializer`, which works for any value, or a `viewModelClass` when its value is a [view model](./view-models) whose class declares a `serializers` getter, as a Dream model does. Leaving it out is a compile error, and an error at boot. `preloadFor` doesn't load what such a property reads, so when a getter only returns an association, render the association itself under that name instead: `.rendersOne('user', { as: 'owner' })`.
 
 Use the method that fits the value, too: `rendersOne` for a `BelongsTo`, a `HasOne` or any single value, and `rendersMany` for a `HasMany` or any array. The wrong one is a compile error, whatever its options.
 

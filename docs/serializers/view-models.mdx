@@ -97,7 +97,8 @@ The action has to *invoke* the composing serializer. Hand `this.ok` the raw `{ p
 // Place.ts — a declared property, not a column
 public availabilitySummary: PlaceAvailabilitySummaryView | null = null
 
-// PlaceSerializer.ts — not an association, so `serializer` (or a view model's `viewModelClass`) is required
+// PlaceSerializer.ts — not an association, so `serializer` is required (or `viewModelClass`, when
+// the view model's class declares a `serializers` getter, as a Dream model does)
 .rendersOne('availabilitySummary', { serializer: PlaceAvailabilitySummaryViewSerializer, optional: true })
 
 // PlacesController.ts
